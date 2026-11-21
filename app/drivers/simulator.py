@@ -7,7 +7,7 @@ from app.drivers.base import DeviceDriver
 from app.errors import device_busy, validation_error
 
 # 7.2「停止中は室温の初期値に戻っていく」の初期値。
-# 設計書に値がないため、5.2 の例と初期データの current_temp に合わせた仮の値(Q-SIM-01)
+# 5.2 の例と初期データの current_temp に合わせて 27.5℃(Issue #24 で確定)
 AIRCON_INITIAL_ROOM_TEMP = 27.5
 AIRCON_STEP_TEMP = 0.5  # 7.2 0.5℃ずつ
 AIRCON_STEP_INTERVAL = timedelta(seconds=30)  # 7.2 30秒で
