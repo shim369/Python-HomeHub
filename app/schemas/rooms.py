@@ -1,4 +1,4 @@
-"""API-01 部屋の入出力(項目名は仮 Q-API-02)。"""
+"""API-01 部屋の入出力(項目名は Issue #11 で確定)。"""
 
 from pydantic import BaseModel
 

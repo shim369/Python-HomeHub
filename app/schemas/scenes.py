@@ -1,4 +1,4 @@
-"""API-05・06 シーンの入出力(項目名は仮 Q-API-02, Q-API-09)。"""
+"""API-05・06 シーンの入出力(API-05 の項目名は Issue #11 で確定。API-06 は仮 Q-API-09)。"""
 
 from typing import Any
 
