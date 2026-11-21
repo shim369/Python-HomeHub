@@ -13,6 +13,7 @@
 - ホーム画面 SC-01(HTML/CSS/JavaScript、API と SSE への接続)
 - 家電の状態変更 API(API-04)の中身とそのテスト
   - ルートは `app/routers/devices.py` に定義済みで、501 を返す。`# TODO(self): 1.6 自分で実装` の部分
+  - 入力検査 `validate_state_change`(app/schemas/device_state.py)と `DeviceService.apply_changes`(app/services/devices.py)は AI が作成済みで、API-04 から使ってよい(Issue #32 の回答)。「自分」の範囲は API-04 のルートとそのテスト
 - Oracle での動作確認
 - 結合テスト仕様書、実施、バグの Issue 起票
 - 仕様変更の練習(エアコンに「風量」を追加)
