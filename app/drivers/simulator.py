@@ -94,7 +94,7 @@ class DoorbellSimulator(DeviceDriver):
     """ドアホン。操作はできず、鳴ると last_ring_at が更新される。
 
     鳴らす方法は 7.2 の「開発用API」か「一定間隔」。開発用API はまだ作っていない。
-    一定間隔の秒数は設計書にないため、既定では自動では鳴らさない(Q-SIM-02)。
+    既定では自動では鳴らさない(Issue #25 で確定。間隔は ring_interval で渡せる)。
     """
 
     device_type = "doorbell"
