@@ -86,7 +86,7 @@ def update_device_state(device_id: str):
 def list_apps(device_id: str, session: Session = Depends(get_session)) -> list[AppOut]:
     device = get_device_or_404(session, device_id)
     if device.device_type != "pc":
-        # PC 以外の扱いは設計書にないため 404 にしている(Q-API-06)
+        # PC 以外は 404(Issue #15 で確定)
         raise not_found(f"device {device_id} is not a pc")
     apps = session.scalars(
         select(AppShortcut).where(AppShortcut.device_id == device_id).order_by(AppShortcut.sort_no)

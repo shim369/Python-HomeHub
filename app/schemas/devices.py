@@ -26,7 +26,7 @@ class DeviceOut(BaseModel):
 
 
 class AppOut(BaseModel):
-    """API-14 起動を許可したアプリ。APP_NAME(open -a に渡す名前)は返さない(Q-API-06)。"""
+    """API-14 起動を許可したアプリ。APP_NAME(open -a に渡す名前)は返さない(Issue #15)。"""
 
     id: str
     name: str
