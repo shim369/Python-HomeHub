@@ -78,6 +78,8 @@ def create_app(
     # 画面とAPIを同じオリジンから配信する(SEC-14)
     app.mount("/tv", StaticFiles(directory=WEB_DIR / "tv", html=True), name="tv")
     app.mount("/remote", StaticFiles(directory=WEB_DIR / "remote", html=True), name="remote")
+    # TV 画面とスマホ画面の両方で使う api.js・store.js(2.3、Issue #43)
+    app.mount("/shared", StaticFiles(directory=WEB_DIR / "shared"), name="shared")
     return app
 
 

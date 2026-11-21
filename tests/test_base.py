@@ -2,12 +2,38 @@
 
 from fastapi.testclient import TestClient
 
+import app.main
 from app.config import Settings
 from app.main import create_app
 
 
 def make_client(mode: str = "local") -> TestClient:
     return TestClient(create_app(Settings(app_mode=mode)), raise_server_exceptions=False)
+
+
+def test_shared_files_are_served(tmp_path, monkeypatch):
+    # 2.3 web/shared/js(Issue #43)。リポジトリに試験用のファイルを置かないよう、配信元を差し替える
+    for name in ("tv", "remote", "shared/js"):
+        (tmp_path / name).mkdir(parents=True)
+    (tmp_path / "shared/js/api.js").write_text("export const x = 1;\n", encoding="utf-8")
+    monkeypatch.setattr(app.main, "WEB_DIR", tmp_path)
+    client = TestClient(create_app(Settings()), raise_server_exceptions=False)
+
+    res = client.get("/shared/js/api.js")
+    assert res.status_code == 200
+    assert "javascript" in res.headers["content-type"]
+    assert res.text == "export const x = 1;\n"
+
+
+def test_shared_directory_exists_in_repository():
+    # 空のディレクトリは Git に残らない。無いと起動時に StaticFiles がエラーになる
+    assert (app.main.WEB_DIR / "shared" / "js").is_dir()
+
+
+def test_missing_shared_file_returns_common_error_format():
+    res = make_client().get("/shared/js/no-such-file.js")
+    assert res.status_code == 404
+    assert res.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_health():

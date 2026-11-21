@@ -38,7 +38,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | pyproject.toml | 依存ライブラリ、ruff・pytest・カバレッジの設定 | 2.2・9.1 |
 | .env.example | 環境変数の一覧(APP_MODE・DATABASE_URL・天気の緯度経度) | 1.3・7.4・SEC-16 |
 | app/config.py | 環境変数を読む Settings。APP_TZ(+09:00) | 1.3・6.3 |
-| app/main.py | create_app:DB 接続、ルータの登録、静的ファイル配信、起動時の家電の読み込みとシミュレータの開始(lifespan)。demo では /docs を出さない | 2.3・SEC-10・SEC-14 |
+| app/main.py | create_app:DB 接続、ルータの登録、静的ファイル配信(/tv/・/remote/・/shared/)、起動時の家電の読み込みとシミュレータの開始(lifespan)。demo では /docs を出さない | 2.3・SEC-10・SEC-14 |
 | app/errors.py | エラーの共通形式。AppError と、例外を `{"error": {...}}` に変えるハンドラ | 5.3・SEC-16 |
 | app/logging_config.py | API アクセスログを JSON で標準出力へ | 8.4・10.2 |
 | テスト:tests/test_base.py | 仮ページの配信、demo で /docs が 404、エラー形式 | |
