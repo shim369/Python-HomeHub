@@ -14,7 +14,7 @@ def run_scene(
     """シーンに含まれる操作を SEQ_NO の順に実行し、実行した操作の数を返す。
 
     途中で失敗したら(オフライン・動作中など)、そこで止めてエラーを返す。
-    それまでに実行した操作は元に戻さない(Q-API-09)。
+    それまでに実行した操作は元に戻さない(Issue #18 で確定)。
     """
     scene = session.get(Scene, scene_id)
     if scene is None:
