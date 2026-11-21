@@ -1,0 +1,109 @@
+"""状態変化の通知(SSE)の配信(設計書 5.2 API-12、7.3)。
+
+状態を変える処理(API のスレッドやシミュレータ)から publish すると、SSE で接続中の
+すべての画面に同じイベントを届ける。イベントの種類は 5.2 の3種類。
+"""
+
+import asyncio
+import json
+import logging
+import threading
+from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import datetime
+from typing import Any, Literal
+
+logger = logging.getLogger("app.events")
+
+EventName = Literal["device_state", "notification", "scene_done"]
+
+
+def _json_default(value: Any) -> str:
+    if isinstance(value, datetime):
+        return value.isoformat()
+    raise TypeError(f"not JSON serializable: {type(value).__name__}")
+
+
+def format_sse(event: str, data: dict[str, Any]) -> str:
+    """SSE の1件分の文字列。"""
+    body = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=_json_default)
+    return f"event: {event}\ndata: {body}\n\n"
+
+
+class EventBroker:
+    """接続中の画面ごとにキューを持ち、イベントを配る。
+
+    キューは asyncio のイベントループの中で使う。publish は別スレッドからも呼べる。
+    """
+
+    def __init__(self, queue_size: int = 100):
+        self._queue_size = queue_size
+        self._subscribers: set[asyncio.Queue[str]] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._lock = threading.Lock()
+
+    def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+        self._loop = loop
+
+    @property
+    def subscriber_count(self) -> int:
+        return len(self._subscribers)
+
+    def subscribe(self) -> asyncio.Queue[str]:
+        queue: asyncio.Queue[str] = asyncio.Queue(maxsize=self._queue_size)
+        with self._lock:
+            self._subscribers.add(queue)
+        return queue
+
+    def unsubscribe(self, queue: asyncio.Queue[str]) -> None:
+        with self._lock:
+            self._subscribers.discard(queue)
+
+    def publish(self, event: EventName, data: dict[str, Any]) -> None:
+        message = format_sse(event, data)
+        loop = self._loop
+        if loop is None:
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            self._deliver(message)
+            return
+        try:
+            loop.call_soon_threadsafe(self._deliver, message)
+        except RuntimeError:
+            # サーバの停止後(ループが閉じている)
+            logger.info("event loop is closed; event dropped")
+
+    def _deliver(self, message: str) -> None:
+        with self._lock:
+            subscribers = list(self._subscribers)
+        for queue in subscribers:
+            try:
+                queue.put_nowait(message)
+            except asyncio.QueueFull:
+                # 受け取りが追いつかない画面には送らない。再接続後に API-02 で取り直す(7.3)
+                logger.warning("subscriber queue is full; event dropped")
+
+
+# 接続を保つためのコメント行を送る間隔(設計書にない実装上の値)
+PING_INTERVAL_SEC = 15.0
+
+
+async def event_stream(
+    broker: EventBroker,
+    is_disconnected: Callable[[], Awaitable[bool]],
+    ping_interval: float = PING_INTERVAL_SEC,
+) -> AsyncIterator[str]:
+    """SSE で1つの画面に送る文字列を順に返す。切断されたら購読をやめる。"""
+    queue = broker.subscribe()
+    try:
+        yield ": connected\n\n"
+        while not await is_disconnected():
+            try:
+                yield await asyncio.wait_for(queue.get(), timeout=ping_interval)
+            except TimeoutError:
+                yield ": ping\n\n"
+    finally:
+        broker.unsubscribe(queue)
