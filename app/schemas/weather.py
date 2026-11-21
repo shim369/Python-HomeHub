@@ -1,4 +1,4 @@
-"""API-09 天気の出力(7.4。項目名は仮 Q-API-10)。"""
+"""API-09 天気の出力(7.4。項目名は Issue #19 で確定)。"""
 
 from datetime import datetime
 from typing import Literal
