@@ -1,0 +1,111 @@
+# コードを読む順番(フェーズ1:サーバの土台)
+
+フェーズ1で AI が生成したサーバのコードを、設計書(docs/design.md)と照らし合わせながら読むための案内です。
+設計書 1.6 の「生成して読み、説明できる状態にしてから取り込む」ために使います。
+
+- 外側(設定・起動)→ データ(DB)→ 家電(ドライバ)→ つなぎ(サービス)→ 入口(API)の順に読みます。後で読むファイルは、前に読んだファイルを使う関係になっています
+- 各ステップで、対応するテストも一緒に読むと動きが分かりやすくなります。テストは「そのファイルに何を期待しているか」の一覧です
+- 仮の値で実装した箇所には `Q-xxx-00` の番号があり、内容は docs/questions.md にあります
+
+## 全体の流れ
+
+```
+画面(TV・スマホ)
+   │  REST(/api/v1/...)                  ▲ SSE(/api/v1/events)
+   ▼                                      │
+routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBroker)
+   │             │  (状態の計算)           ▲
+   │             ├──▶ db/(保存・履歴)      │
+   │             └────────────────────────┘ publish
+   └──▶ clients/weather.py ──▶ Open-Meteo
+```
+
+シミュレータは services/devices.py の DeviceService.tick が1秒ごとに全ドライバを進め、変化があれば同じ経路で DB と SSE に流します。
+
+## 読む順番
+
+### ステップ1:前提とルール
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| CLAUDE.md | 設計書が正であること、1.6 の分担、進め方のルール | 1.3・1.6 |
+| docs/questions.md | 設計書の曖昧な点と、仮で決めた値の一覧 | 全体 |
+
+### ステップ2:設定と起動
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| pyproject.toml | 依存ライブラリ、ruff・pytest・カバレッジの設定 | 2.2・9.1 |
+| .env.example | 環境変数の一覧(APP_MODE・DATABASE_URL・天気の緯度経度) | 1.3・7.4・SEC-16 |
+| app/config.py | 環境変数を読む Settings。APP_TZ(+09:00) | 1.3・6.3 |
+| app/main.py | create_app:DB 接続、ルータの登録、静的ファイル配信、起動時の家電の読み込みとシミュレータの開始(lifespan)。demo では /docs を出さない | 2.3・SEC-10・SEC-14 |
+| app/errors.py | エラーの共通形式。AppError と、例外を `{"error": {...}}` に変えるハンドラ | 5.3・SEC-16 |
+| app/logging_config.py | API アクセスログを JSON で標準出力へ | 8.4・10.2 |
+| テスト:tests/test_base.py | 仮ページの配信、demo で /docs が 404、エラー形式 | |
+
+### ステップ3:DB
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| app/db/types.py | Oracle 互換の型(Flag=NUMBER(1)、TZDateTime、JsonText=CLOB、IDENTITY)。冒頭の表を最初に見る | 6.3 |
+| app/db/models.py | 9テーブルの定義。属性名は小文字、列名は大文字 | 6.1・6.2 |
+| app/db/session.py | エンジンとセッションの作成 | 6章 |
+| app/db/migrations/env.py | Alembic の実行環境(接続先は DATABASE_URL) | 6.3 |
+| app/db/migrations/versions/0001_create_tables.py | テーブル作成。Oracle のときだけ IS JSON 制約を付ける | 6.2・6.3 |
+| app/db/seed_data.py | 初期データ(部屋・家電・シーン・設定)と apps.yaml の読み込み | 6章 |
+| config/apps.yaml | 起動を許可するアプリ | 6.2 APP_SHORTCUTS・SEC-04 |
+| app/db/migrations/versions/0002_seed_initial_data.py | 初期データの登録 | 6.3 |
+| テスト:tests/test_db.py | マイグレーション、初期データ、型の変換、Oracle 用 DDL の文字列 | |
+
+### ステップ4:家電のドライバ
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| app/drivers/base.py | DeviceDriver インターフェース(apply・tick・capabilities・run_command)。ドライバは状態の計算だけで、保存と通知はしない | 2.1・7章冒頭 |
+| app/drivers/simulator.py | 照明・エアコン・カーテン・ドアホン | 7.1・7.2 |
+| app/drivers/pc_simulated.py | PC のシミュレーション(音量・ミュート、CPU・メモリのゆらぎ) | 7.2・7.5・5.2 capabilities |
+| app/schemas/device_state.py | 家電の種類ごとの状態変更の入力検査(範囲・刻み・未定義の項目) | 7.1・5.3・SEC-08 |
+| テスト:tests/test_drivers.py、tests/test_device_state_schema.py | 30秒で0.5℃、1秒に10%、409 など。400 になる入力の一覧 | |
+
+### ステップ5:サービス(ドライバと DB・SSE をつなぐ)
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| app/services/events.py | EventBroker(画面ごとのキューにイベントを配る)と、SSE の文字列を作る event_stream | 5.2 API-12・7.3 |
+| app/services/notifications.py | 通知の保存と SSE の notification | 6.2 NOTIFICATIONS |
+| app/services/devices.py | DeviceService:状態変更・tick・DB 保存・履歴・SSE。APP_MODE によるドライバの選択(create_driver) | 7章・6.2 DEVICE_STATE_LOGS |
+| app/services/scenes.py | シーンの操作を順に実行し、scene_done を送る | 5.1 API-06・6.2 SCENE_ACTIONS |
+| app/clock.py | 現在時刻(テストで差し替える) | 6.3 |
+| テスト:tests/test_device_service.py、tests/test_events.py | 履歴の SOURCE、CPU・メモリが履歴に残らないこと、別スレッドからの publish | |
+
+### ステップ6:API の入口と外部連携
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| app/deps.py | FastAPI の依存性(app.state からセッション・サービスを取り出す) | — |
+| app/schemas/*.py(device_state 以外) | レスポンスの形 | 5.2 |
+| app/routers/rooms.py | API-01 | 5.1 |
+| app/routers/devices.py | API-02・03・14。API-04 は 501(`TODO(self)`) | 5.1・5.2・1.6 |
+| app/routers/scenes.py | API-05・06 | 5.1 |
+| app/routers/notifications.py | API-07・08 | 5.1・3.1 SC-04 |
+| app/routers/weather.py、app/clients/weather.py | API-09。キャッシュ・タイムアウト・リトライ・WMO コードの変換 | 7.4 |
+| app/routers/settings.py | API-11 | 5.1・8.3 |
+| app/routers/events.py | API-12(SSE) | 5.2・7.3 |
+| app/routers/health.py | API-13 | 5.1 |
+| テスト:tests/test_api.py、tests/test_weather.py | 各 API の正常系とエラー(404・409・503・502・400) | |
+
+### ステップ7:その他
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| web/tv/index.html、web/remote/index.html | 「準備中」の仮ページ | 2.3 |
+| .github/ISSUE_TEMPLATE/*.yml | 機能・バグ・仕様変更のテンプレート | 9.3 |
+| tests/conftest.py | テストごとに一時 SQLite を作ってマイグレーションを流すフィクスチャ、FakeClock、RecordingBroker | 9.1 |
+
+## 読み終えたら答えられるべき質問
+
+1. カーテンが動いている最中に、シーン「おやすみ」(API-06)を実行すると、HTTP のレスポンスは何になりますか。そのとき照明の状態は変わっていますか。どのファイルのどの処理でそうなるかを順にたどって説明してください。
+2. SQLite には `UPDATED_AT` をどのような値で保存していて、API のレスポンスではなぜ `+09:00` になるのですか。Oracle の場合は何が違いますか(6.3)。
+3. シミュレータの1秒ごとの更新は、どこから、どのスレッドで呼ばれていますか。そこで起きた状態の変化は、どうやって asyncio の画面ごとのキューに届き、SSE で送られますか。
+4. PC の CPU 使用率が変わったとき、DEVICES と DEVICE_STATE_LOGS はそれぞれどうなりますか。それは設計書のどこに基づいていますか。カーテンの位置が変わったときとは何が違いますか。
+5. 天気API(Open-Meteo)が落ちているとき、API-09 は (a) 一度も取得できていない場合 と (b) 20分前に取得できていた場合 で、それぞれ何を返しますか。1回のリクエストで Open-Meteo を最大何回呼び、最大何秒待ちますか。
