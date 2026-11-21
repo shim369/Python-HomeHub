@@ -1,0 +1,67 @@
+"""土台(1.3 APP_MODE、5.3 エラー形式、静的配信、API-13)のテスト。"""
+
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+
+
+def make_client(mode: str = "local") -> TestClient:
+    return TestClient(create_app(Settings(app_mode=mode)), raise_server_exceptions=False)
+
+
+def test_health():
+    res = make_client().get("/api/v1/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok"}
+
+
+def test_tv_and_remote_pages_are_served():
+    client = make_client()
+    for path in ("/tv/", "/remote/"):
+        res = client.get(path)
+        assert res.status_code == 200
+        assert "準備中" in res.text
+
+
+def test_docs_available_in_local_mode():
+    assert make_client("local").get("/docs").status_code == 200
+
+
+def test_docs_not_registered_in_demo_mode():
+    # SEC-10
+    client = make_client("demo")
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+
+
+def test_unknown_path_returns_common_error_format():
+    res = make_client().get("/api/v1/no-such-path")
+    assert res.status_code == 404
+    assert res.json()["error"]["code"] == "NOT_FOUND"
+    assert set(res.json()["error"]) == {"code", "message", "details"}
+
+
+def test_method_not_allowed_uses_common_format():
+    res = make_client().post("/api/v1/health")
+    assert res.status_code == 405
+    assert res.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_unexpected_exception_returns_500_without_stack():
+    app = create_app(Settings())
+
+    @app.get("/api/v1/_boom")
+    def boom():
+        raise RuntimeError("secret detail")
+
+    res = TestClient(app, raise_server_exceptions=False).get("/api/v1/_boom")
+    assert res.status_code == 500
+    body = res.json()
+    assert body["error"]["code"] == "INTERNAL_ERROR"
+    assert "secret detail" not in res.text
+
+
+def test_settings_is_demo():
+    assert Settings(app_mode="demo").is_demo is True
+    assert Settings(app_mode="local").is_demo is False

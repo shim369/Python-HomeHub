@@ -1,0 +1,101 @@
+"""エラーの共通形式(設計書 5.3)。
+
+すべてのエラーを次の形で返す。
+    {"error": {"code": "...", "message": "...", "details": {}}}
+スタックトレースはレスポンスに含めない(SEC-16)。
+"""
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger("app.error")
+
+
+class AppError(Exception):
+    """アプリ内で発生させるエラー。code と HTTP ステータスは 5.3 の表に従う。"""
+
+    def __init__(self, status: int, code: str, message: str, details: dict | None = None):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+        self.details = details or {}
+
+
+# 5.3 の表に対応する生成関数
+def validation_error(message: str, details: dict | None = None) -> AppError:
+    return AppError(400, "VALIDATION_ERROR", message, details)
+
+
+def not_found(message: str) -> AppError:
+    return AppError(404, "NOT_FOUND", message)
+
+
+def device_busy(message: str) -> AppError:
+    return AppError(409, "DEVICE_BUSY", message)
+
+
+def device_offline(message: str) -> AppError:
+    return AppError(503, "DEVICE_OFFLINE", message)
+
+
+def pc_control_unavailable(message: str) -> AppError:
+    return AppError(503, "PC_CONTROL_UNAVAILABLE", message)
+
+
+def external_api_error(message: str) -> AppError:
+    return AppError(502, "EXTERNAL_API_ERROR", message)
+
+
+def error_body(code: str, message: str, details: dict | None = None) -> dict:
+    return {"error": {"code": code, "message": message, "details": details or {}}}
+
+
+# 5.3 にない HTTP ステータスを Starlette が返したときの code(docs/questions.md Q-API-01)
+_HTTP_STATUS_TO_CODE = {
+    400: "VALIDATION_ERROR",
+    404: "NOT_FOUND",
+    405: "VALIDATION_ERROR",
+}
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AppError)
+    async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+        logger.info("app error", extra={"error_code": exc.code, "path": request.url.path})
+        return JSONResponse(
+            status_code=exc.status, content=error_body(exc.code, exc.message, exc.details)
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(request: Request, exc: RequestValidationError):
+        # FastAPI の既定は 422 だが、5.3 では入力の誤りは 400 VALIDATION_ERROR
+        errors = [
+            {"loc": [str(p) for p in e.get("loc", [])], "msg": e.get("msg", "")}
+            for e in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=400,
+            content=error_body("VALIDATION_ERROR", "invalid request", {"errors": errors}),
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_exception(request: Request, exc: StarletteHTTPException):
+        code = _HTTP_STATUS_TO_CODE.get(exc.status_code, "INTERNAL_ERROR")
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=error_body(code, str(exc.detail)),
+            headers=getattr(exc, "headers", None),
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+        # 8.4: エラーは error.code とスタックトレースを標準出力へ。画面には返さない
+        logger.exception("unexpected error", extra={"error_code": "INTERNAL_ERROR"})
+        return JSONResponse(
+            status_code=500, content=error_body("INTERNAL_ERROR", "internal server error")
+        )
