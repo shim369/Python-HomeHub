@@ -58,6 +58,7 @@ Nov 18, 2026 · @Shim
 | 1.3 | 2026-11-20 | PCの正式対応をmacOSに変更。メディア操作・画面ロック・スライドショーの開始を対象外に。スマホはHTTPのままiPhoneのホーム画面に追加して使う。名称をPython-HomeHubに変更 |
 | 1.4 | 2026-11-21 | 4.3のフォーカス移動表で、天気パネルの↓の移動先「電力パネル」(1.2で削除済み)を「PCの状態パネル」に修正(#1) |
 | 1.5 | 2026-11-22 | 4.3のフォーカス移動表にPCの状態パネルの行を追加(#1) |
+| 1.6 | 2026-11-22 | 6.2の文字列の列を6.3の方針に合わせてVARCHAR2(n CHAR)に統一(#2) |
 
 ### 1.6 実装の分担
 
@@ -410,10 +411,10 @@ DEVICES
 
 | 列 | 型(Oracle) | NULL | 説明 |
 | --- | --- | --- | --- |
-| DEVICE\_ID | VARCHAR2(32) | 不可 | 主キー(例: ac-living) |
-| ROOM\_ID | VARCHAR2(32) | 不可 | ROOMSへの外部キー |
+| DEVICE\_ID | VARCHAR2(32 CHAR) | 不可 | 主キー(例: ac-living) |
+| ROOM\_ID | VARCHAR2(32 CHAR) | 不可 | ROOMSへの外部キー |
 | NAME | VARCHAR2(100 CHAR) | 不可 | 画面に出す名前 |
-| DEVICE\_TYPE | VARCHAR2(16) | 不可 | light / aircon / curtain / doorbell / pc |
+| DEVICE\_TYPE | VARCHAR2(16 CHAR) | 不可 | light / aircon / curtain / doorbell / pc |
 | ONLINE\_FLG | NUMBER(1) | 不可 | 1=オンライン、0=オフライン |
 | STATE\_JSON | CLOB(IS JSON制約) | 不可 | 現在の状態。中身はDEVICE\_TYPEごとに7章で定義 |
 | SORT\_NO | NUMBER(4) | 不可 | 画面での並び順 |
@@ -424,18 +425,18 @@ DEVICE\_STATE\_LOGS
 | 列 | 型(Oracle) | NULL | 説明 |
 | --- | --- | --- | --- |
 | LOG\_ID | NUMBER(19) IDENTITY | 不可 | 主キー |
-| DEVICE\_ID | VARCHAR2(32) | 不可 | DEVICESへの外部キー |
+| DEVICE\_ID | VARCHAR2(32 CHAR) | 不可 | DEVICESへの外部キー |
 | CHANGED\_JSON | CLOB(IS JSON制約) | 不可 | 変更した項目と値 |
-| SOURCE | VARCHAR2(16) | 不可 | user / scene / simulator / remote(スマホ)。CPU・メモリの定期更新は記録しない |
+| SOURCE | VARCHAR2(16 CHAR) | 不可 | user / scene / simulator / remote(スマホ)。CPU・メモリの定期更新は記録しない |
 | CREATED\_AT | TIMESTAMP WITH TIME ZONE | 不可 | 発生日時 |
 
 SCENE\_ACTIONS
 
 | 列 | 型(Oracle) | NULL | 説明 |
 | --- | --- | --- | --- |
-| SCENE\_ID | VARCHAR2(32) | 不可 | 主キー(複合)、SCENESへの外部キー |
+| SCENE\_ID | VARCHAR2(32 CHAR) | 不可 | 主キー(複合)、SCENESへの外部キー |
 | SEQ\_NO | NUMBER(3) | 不可 | 主キー(複合)、実行順 |
-| DEVICE\_ID | VARCHAR2(32) | 不可 | DEVICESへの外部キー |
+| DEVICE\_ID | VARCHAR2(32 CHAR) | 不可 | DEVICESへの外部キー |
 | ACTION\_JSON | CLOB(IS JSON制約) | 不可 | API-04と同じ形の変更内容 |
 
 NOTIFICATIONS
@@ -443,8 +444,8 @@ NOTIFICATIONS
 | 列 | 型(Oracle) | NULL | 説明 |
 | --- | --- | --- | --- |
 | NOTIFICATION\_ID | NUMBER(19) IDENTITY | 不可 | 主キー |
-| DEVICE\_ID | VARCHAR2(32) | 可 | 関係する家電 |
-| LEVEL\_CD | VARCHAR2(8) | 不可 | info / warn / alert(alertは画面に割り込み表示) |
+| DEVICE\_ID | VARCHAR2(32 CHAR) | 可 | 関係する家電 |
+| LEVEL\_CD | VARCHAR2(8 CHAR) | 不可 | info / warn / alert(alertは画面に割り込み表示) |
 | MESSAGE | VARCHAR2(200 CHAR) | 不可 | 表示文言 |
 | READ\_FLG | NUMBER(1) | 不可 | 1=既読 |
 | CREATED\_AT | TIMESTAMP WITH TIME ZONE | 不可 | 発生日時 |
@@ -453,8 +454,8 @@ APP\_SHORTCUTS
 
 | 列 | 型(Oracle) | NULL | 説明 |
 | --- | --- | --- | --- |
-| APP\_ID | VARCHAR2(32) | 不可 | 主キー(例: powerpoint) |
-| DEVICE\_ID | VARCHAR2(32) | 不可 | DEVICESへの外部キー(type=pc) |
+| APP\_ID | VARCHAR2(32 CHAR) | 不可 | 主キー(例: powerpoint) |
+| DEVICE\_ID | VARCHAR2(32 CHAR) | 不可 | DEVICESへの外部キー(type=pc) |
 | NAME | VARCHAR2(50 CHAR) | 不可 | 画面に出す名前 |
 | APP\_NAME | VARCHAR2(100 CHAR) | 不可 | open -a に渡すアプリ名(例: Keynote)。`config/apps.yaml` から初期登録し、APIからは変更できない |
 | SORT\_NO | NUMBER(4) | 不可 | 画面での並び順 |
@@ -463,7 +464,7 @@ PAIRED\_CLIENTS
 
 | 列 | 型(Oracle) | NULL | 説明 |
 | --- | --- | --- | --- |
-| CLIENT\_ID | VARCHAR2(36) | 不可 | 主キー(UUID) |
+| CLIENT\_ID | VARCHAR2(36 CHAR) | 不可 | 主キー(UUID) |
 | NAME | VARCHAR2(50 CHAR) | 不可 | 端末名(未入力なら「スマホ1」など) |
 | TOKEN\_HASH | CHAR(64) | 不可 | トークンのSHA-256(16進数)。一意制約 |
 | CREATED\_AT | TIMESTAMP WITH TIME ZONE | 不可 | 登録日時 |
