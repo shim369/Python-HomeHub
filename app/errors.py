@@ -55,7 +55,7 @@ def error_body(code: str, message: str, details: dict | None = None) -> dict:
     return {"error": {"code": code, "message": message, "details": details or {}}}
 
 
-# 5.3 にない HTTP ステータスを Starlette が返したときの code(docs/questions.md Q-API-01)
+# 5.3 にない HTTP ステータスを Starlette が返したときの code(Issue #10 で確定)
 _HTTP_STATUS_TO_CODE = {
     400: "VALIDATION_ERROR",
     404: "NOT_FOUND",
