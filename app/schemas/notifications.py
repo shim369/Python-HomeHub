@@ -1,4 +1,4 @@
-"""API-07・08 通知の入出力(項目名は仮 Q-API-07)。"""
+"""API-07・08 通知の入出力(Issue #16 で確定)。"""
 
 from datetime import datetime
 from typing import Literal
@@ -16,7 +16,7 @@ class NotificationOut(BaseModel):
 
 
 class NotificationPatch(BaseModel):
-    """API-08 既読にする。本文の形は設計書にないため仮(Q-API-07)。"""
+    """API-08 既読にする。本文は {"read": true} だけ(Issue #16 で確定)。"""
 
     model_config = ConfigDict(strict=True, extra="forbid")
 

@@ -9,7 +9,7 @@ from app.services.events import EventBroker
 
 
 def notification_to_dict(n: Notification) -> dict:
-    """API-07 と SSE の notification で返す形(Q-API-07)。"""
+    """API-07 と SSE の notification で返す形(Issue #16 で確定)。"""
     return {
         "id": n.notification_id,
         "device_id": n.device_id,

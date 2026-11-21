@@ -18,7 +18,7 @@ router = APIRouter(tags=["notifications"])
 def list_notifications(
     unread: bool = False, session: Session = Depends(get_session)
 ) -> list[NotificationOut]:
-    # SC-04 に合わせて新しい順。unread=true なら未読だけ(Q-API-07)
+    # SC-04 に合わせて新しい順。unread=true なら未読だけ(Issue #16 で確定)
     query = select(Notification).order_by(
         Notification.created_at.desc(), Notification.notification_id.desc()
     )
