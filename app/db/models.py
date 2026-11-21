@@ -1,8 +1,7 @@
 """テーブル定義(設計書 6章)。
 
 テーブル名・列名は大文字の英字で30文字以内(6.3)。Python 側の属性名は小文字にしている。
-ROOMS・SCENES・SETTINGS の列は設計書で docs/db/tables.md に記載とされているが、
-その文書がまだないため仮の定義にしている(docs/questions.md Q-DB-01)。
+ROOMS・SCENES・SETTINGS の列は docs/db/tables.md に定義がある(Issue #5)。
 """
 
 from datetime import datetime
@@ -27,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class Room(Base):
-    """ROOMS 部屋(仮の列定義 Q-DB-01)。"""
+    """ROOMS 部屋(docs/db/tables.md)。"""
 
     __tablename__ = "ROOMS"
 
@@ -69,7 +68,7 @@ class DeviceStateLog(Base):
 
 
 class Scene(Base):
-    """SCENES シーン(仮の列定義 Q-DB-01)。"""
+    """SCENES シーン(docs/db/tables.md)。"""
 
     __tablename__ = "SCENES"
 
@@ -143,7 +142,7 @@ class PairedClient(Base):
 
 
 class Setting(Base):
-    """SETTINGS 表示設定(1行のみ。仮の列定義 Q-DB-01)。"""
+    """SETTINGS 表示設定(1行のみ。docs/db/tables.md)。"""
 
     __tablename__ = "SETTINGS"
 

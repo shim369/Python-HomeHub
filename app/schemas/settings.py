@@ -1,4 +1,4 @@
-"""API-11 表示設定の入出力(8.3。項目名と値は仮 Q-DB-01)。"""
+"""API-11 表示設定の入出力(8.3。値は docs/db/tables.md の SETTINGS に対応)。"""
 
 from typing import Literal
 
