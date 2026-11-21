@@ -128,7 +128,7 @@ class AppShortcut(Base):
 
 
 class PairedClient(Base):
-    """PAIRED_CLIENTS ペアリングしたスマホ・TV(6.2)。ペアリング機能は後のフェーズで使う。"""
+    """PAIRED_CLIENTS ペアリングしたスマホ(6.1・6.2)。ペアリング機能は後のフェーズで使う。"""
 
     __tablename__ = "PAIRED_CLIENTS"
 
