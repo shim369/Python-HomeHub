@@ -20,7 +20,7 @@
 
 | No | 内容 | 仮の実装 |
 | --- | --- | --- |
-| Q-DB-01(#5) | ROOMS・SCENES・SETTINGS の列定義は「docs/db/tables.md に記載」とあるが、その文書がない | ROOMS(ROOM_ID, NAME, SORT_NO)、SCENES(SCENE_ID, NAME, SORT_NO)、SETTINGS(SETTING_ID, FONT_SIZE_CD, HIGH_CONTRAST_FLG, REDUCE_MOTION_FLG, UPDATED_AT)。NAME は VARCHAR2(50 CHAR)、FONT_SIZE_CD は `standard` / `large`。docs/db/tables.md は作っていない |
+| Q-DB-01(#5) | ROOMS・SCENES・SETTINGS の列定義は「docs/db/tables.md に記載」とあるが、その文書がない | ROOMS(ROOM_ID, NAME, SORT_NO)、SCENES(SCENE_ID, NAME, SORT_NO)、SETTINGS(SETTING_ID, FONT_SIZE_CD, HIGH_CONTRAST_FLG, REDUCE_MOTION_FLG, UPDATED_AT)。NAME は VARCHAR2(50 CHAR)、FONT_SIZE_CD は `standard` / `large`。回答済み(2026-11-22):仮の実装のとおりでよい。docs/db/tables.md の作成待ち |
 | Q-DB-02(#6) | 初期データの家電の ID・名前・部屋・初期状態が決まっていない(設計書にあるのは `ac-living`・`pc-study`・`living`・`study` だけ)。各種類1台ずつでよいか | `light-living`(リビングの照明)、`ac-living`、`curtain-bedroom`(寝室のカーテン)、`doorbell-living`(ドアホン、リビング)、`pc-study`。部屋 ID の寝室は `bedroom`。初期状態は app/db/seed_data.py |
 | Q-DB-03(#7) | シーン3つ(おやすみ・外出・映画モード)の ID と、含まれる操作が決まっていない | `good-night`:照明OFF・カーテン閉。`away`:照明OFF・エアコンOFF・カーテン閉。`movie`:照明ON 30%・カーテン閉 |
 | Q-DB-04(#8) | config/apps.yaml の形式と、登録するアプリが決まっていない。また、初期データは Alembic で登録する(6.3)一方、許可リストは「設定ファイルでだけ変えられる」(SEC-04)。マイグレーション後に apps.yaml を変えたとき、どう DB に反映するか | 形式は `device_id` と `apps`(id・name・app_name)の一覧。Keynote・PowerPoint・プレビュー(3.5・9.4 に出てくるもの)。反映はマイグレーション 0002 の実行時だけ(後から変えても反映されない) |
