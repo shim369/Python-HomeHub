@@ -1,0 +1,67 @@
+name: バグ
+description: テストでNGになった、または仕様どおりに動かない
+title: "[バグ] "
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        テストでNGが出たら必ず起票し、テスト仕様書の「結果」欄にこのIssue番号を書いてください(設計書 9.3)。
+        重要度(`severity:*`)と工程(`phase:*`)のラベルも付けてください。
+  - type: input
+    id: test_no
+    attributes:
+      label: 対応するテストNo
+      description: 例:IT-HOME-002
+      placeholder: IT-XXX-000
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順
+      placeholder: |
+        1. ホームを開く
+        2. 家電カードの1行目で ↑ を押す
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待結果
+      description: 設計書の章番号・画面ID・API ID があれば書く
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 実際の結果
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 画面の画像
+      description: 画像をドラッグ&ドロップで貼り付けてください
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 重要度
+      options:
+        - critical
+        - major
+        - minor
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: 工程
+      options:
+        - UT(単体テスト)
+        - IT(結合テスト)
+        - ST(システムテスト)
+    validations:
+      required: true

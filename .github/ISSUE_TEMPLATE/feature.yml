@@ -1,0 +1,36 @@
+name: 機能
+description: 設計書にある機能の実装
+title: "[機能] "
+labels: ["type:feature"]
+body:
+  - type: input
+    id: spec
+    attributes:
+      label: 対応する設計書の箇所
+      description: 章番号・画面ID・API ID(例:5.1 API-06、3.1 SC-03)
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: 内容
+      description: 何を作るか
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: 担当(設計書 1.6)
+      options:
+        - 自分
+        - AI
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      description: テストで確かめること
+      placeholder: |
+        - [ ] 単体テストが合格する
+        - [ ] 分岐カバレッジ80%以上

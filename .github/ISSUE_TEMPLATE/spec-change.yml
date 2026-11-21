@@ -1,0 +1,46 @@
+name: 仕様変更
+description: 設計書の内容を変える(承認後に設計書を改版する)
+title: "[仕様変更] "
+labels: ["type:spec-change"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        開発手法はウォーターフォールのため、仕様変更はこのIssueで起票してから設計書を改版します(設計書 1.3)。
+        改版したら設計書の改版履歴(1.5)を更新してください。
+  - type: input
+    id: spec
+    attributes:
+      label: 変更する設計書の箇所
+      description: 章番号・画面ID・API ID・テーブル名
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: 現在の仕様
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: 変更後の仕様
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: 変更の理由
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影響範囲
+      description: 変える必要がある設計書・API・画面・DB・テスト
+      placeholder: |
+        - [ ] 設計書(改版履歴を含む)
+        - [ ] API
+        - [ ] 画面
+        - [ ] DB・マイグレーション
+        - [ ] テスト仕様書・テストコード
