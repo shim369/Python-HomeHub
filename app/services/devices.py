@@ -159,7 +159,7 @@ class DeviceService:
                 )
             )
         session.commit()
-        # 5.2 の例に合わせ、state には変わった項目だけを入れる(Q-API-08)
+        # 5.2 の例に合わせ、state には変わった項目だけを入れる(Issue #17 で確定)
         self._broker.publish(
             "device_state", {"id": device.device_id, "state": diff, "updated_at": now}
         )

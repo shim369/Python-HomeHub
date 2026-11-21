@@ -37,7 +37,7 @@
 | Q-API-05(#14) | 状態変更で、変える項目が1つもない `{}` を送ったとき | 対応済み:仮の実装のとおり 400 VALIDATION_ERROR(シーンの実行と API-04 で使用) |
 | Q-API-06(#15) | API-14 を PC 以外の家電に対して呼んだとき。また、APP_NAME(open -a に渡す名前)をレスポンスに含めるか | 対応済み:仮の実装のとおり。PC 以外は 404 NOT_FOUND。APP_NAME は返さず `{id, name}` だけ |
 | Q-API-07(#16) | API-07・08 の形が決まっていない。(1) `unread` を省略したとき全件か (2) 並び順 (3) API-08 のリクエスト本文 (4) 既読を未読に戻せるか | (1) 全件 (2) 新しい順(SC-04)(3) `{"read": true}`、レスポンスは更新後の通知 (4) 戻せない(`read: false` は 400)。通知の項目は `{id, device_id, level, message, read, created_at}`。SSE の notification も同じ形。対応済み:仮の実装のとおり |
-| Q-API-08(#17) | SSE の device_state の `state` は、変わった項目だけか全項目か(5.2 の例はエアコンなのに mode・current_temp がなく、変わった項目だけに見える) | 変わった項目だけを送る |
+| Q-API-08(#17) | SSE の device_state の `state` は、変わった項目だけか全項目か(5.2 の例はエアコンなのに mode・current_temp がなく、変わった項目だけに見える) | 対応済み:仮の実装のとおり変わった項目だけを送る |
 | Q-API-09(#18) | API-06 シーンの実行。(1) レスポンスのステータスと本文 (2) 途中で失敗したとき(カーテンが動作中・オフラインなど)に、残りを続けるか止めるか、実行済みを戻すか (3) scene_done の data の形 | (1) 200 `{scene_id, executed_actions}`(全部終わってから返す)(2) そこで止めてエラーを返し、実行済みは戻さない (3) `{"scene_id": "..."}` |
 | Q-API-10(#19) | API-09 のレスポンスの項目名が決まっていない | `{condition, icon, weather_code, temperature, temperature_max, temperature_min, updated_at}` |
 | Q-API-11(#20) | WMO 天気コードの4区分への割り当て(霧・雷雨などをどこに入れるか)と、アイコン名 | 0・1=晴れ(sunny)、雨・霧雨・にわか雨・雷雨=雨(rainy)、雪=雪(snowy)、それ以外(2・3・霧)=曇り(cloudy) |
