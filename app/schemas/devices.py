@@ -13,7 +13,7 @@ class DeviceOut(BaseModel):
     room_id: str
     online: bool
     state: dict[str, Any]
-    #: PC のときだけ返す(5.2 のエアコンの例にはないため。Q-API-03)
+    #: PC のときだけ返す(5.2 の例のとおり。Issue #12 で確定)
     capabilities: list[str] | None = None
     updated_at: datetime
 
