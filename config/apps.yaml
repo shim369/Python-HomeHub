@@ -1,7 +1,7 @@
 # 起動を許可するアプリ(設計書 6.2 APP_SHORTCUTS、SEC-04)
 # 初期データとして Alembic のマイグレーションで APP_SHORTCUTS に登録する。APIからは変更できない。
 # app_name は open -a に渡すアプリ名。
-# ファイルの形式と登録するアプリは仮(docs/questions.md Q-DB-04)。
+# 反映されるのはマイグレーション 0002 の実行時だけ。後から変えても DB には自動で反映されない(Issue #8)。
 device_id: pc-study
 apps:
   - id: keynote
