@@ -33,7 +33,7 @@
 | Q-API-01(#10) | 5.3 の表にない HTTP ステータスの code。405(メソッドが違う)と、API-04 の仮実装の 501 | 405 は `VALIDATION_ERROR`、501 は `NOT_IMPLEMENTED`(API-04 を実装すれば不要)、それ以外は `INTERNAL_ERROR`。対応済み:仮の実装のとおり(設計書の改版なし) |
 | Q-API-02(#11) | API-01・05 のレスポンスの項目名が決まっていない | 部屋は `{id, name}`。シーンは `{id, name, actions: [{device_id, changes}]}`(SC-03 で「含まれる操作」を出すため actions を含めた)。対応済み:仮の実装のとおり |
 | Q-API-03(#12) | `capabilities` は PC だけに付けるのか、全家電に付けるのか(5.2 のエアコンの例にはない) | 対応済み:仮の実装のとおり PC のときだけ返す |
-| Q-API-04(#13) | API-02 で存在しない room_id を指定したとき(5.3 の 404 の対象に部屋が入っていない) | 空の一覧を返す |
+| Q-API-04(#13) | API-02 で存在しない room_id を指定したとき(5.3 の 404 の対象に部屋が入っていない) | 対応済み:仮の実装のとおり空の一覧を返す |
 | Q-API-05(#14) | 状態変更で、変える項目が1つもない `{}` を送ったとき | 400 VALIDATION_ERROR(シーンの ACTION_JSON の検査で使用) |
 | Q-API-06(#15) | API-14 を PC 以外の家電に対して呼んだとき。また、APP_NAME(open -a に渡す名前)をレスポンスに含めるか | PC 以外は 404 NOT_FOUND。APP_NAME は返さず `{id, name}` だけ |
 | Q-API-07(#16) | API-07・08 の形が決まっていない。(1) `unread` を省略したとき全件か (2) 並び順 (3) API-08 のリクエスト本文 (4) 既読を未読に戻せるか | (1) 全件 (2) 新しい順(SC-04)(3) `{"read": true}`、レスポンスは更新後の通知 (4) 戻せない(`read: false` は 400)。通知の項目は `{id, device_id, level, message, read, created_at}`。SSE の notification も同じ形 |

@@ -48,7 +48,7 @@ def list_devices(
 ) -> list[DeviceOut]:
     query = select(Device).order_by(Device.sort_no)
     if room_id is not None:
-        # 存在しない部屋IDは空の一覧を返す(Q-API-04)
+        # 存在しない部屋IDは空の一覧を返す(Issue #13 で確定)
         query = query.where(Device.room_id == room_id)
     return [to_device_out(d, service) for d in session.scalars(query).all()]
 
