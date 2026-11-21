@@ -39,3 +39,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI の依存性注入は引数の既定値に書く決まりのため
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

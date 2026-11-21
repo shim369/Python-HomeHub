@@ -1,0 +1,298 @@
+"""API(5章)のテスト。API-01〜03、05〜09、11〜14 と、API-04 が 501 を返すこと。
+
+API-04 の中身とテストは 1.6 で「自分」が担当するため、ここでは 501 であることだけを確かめる。
+"""
+
+import asyncio
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import update
+
+from app.clients.weather import WeatherClient
+from app.config import Settings
+from app.db.models import Device, Notification
+from app.main import create_app
+from app.routers.events import events
+from tests.conftest import FakeClock
+
+FORECAST = {
+    "current": {"temperature_2m": 9.5, "weather_code": 3},
+    "daily": {"temperature_2m_max": [13.0], "temperature_2m_min": [4.0]},
+}
+
+
+def make_app(db_url, weather_handler=None):
+    handler = weather_handler or (lambda request: httpx.Response(200, json=FORECAST))
+    weather = WeatherClient(0, 0, transport=httpx.MockTransport(handler))
+    return create_app(
+        Settings(app_mode="demo", database_url=db_url),
+        run_simulator=False,
+        weather_client=weather,
+    )
+
+
+@pytest.fixture
+def app(db_url):
+    return make_app(db_url)
+
+
+@pytest.fixture
+def client(app):
+    with TestClient(app, raise_server_exceptions=False) as c:
+        yield c
+
+
+def set_offline(app, device_id):
+    with app.state.session_factory() as s:
+        s.execute(update(Device).where(Device.device_id == device_id).values(online=False))
+        s.commit()
+
+
+def add_notifications(app):
+    clock = FakeClock()
+    with app.state.session_factory() as s:
+        for level, message, read in [
+            ("info", "古い既読", True),
+            ("warn", "未読", False),
+            ("alert", "新しい未読", False),
+        ]:
+            clock.advance(60)
+            s.add(Notification(level=level, message=message, read=read, created_at=clock()))
+        s.commit()
+
+
+def assert_error(res, status, code):
+    assert res.status_code == status, res.text
+    body = res.json()
+    assert body["error"]["code"] == code
+    assert set(body["error"]) == {"code", "message", "details"}
+
+
+class TestRooms:
+    def test_list(self, client):
+        res = client.get("/api/v1/rooms")
+        assert res.status_code == 200
+        assert res.json() == [
+            {"id": "living", "name": "リビング"},
+            {"id": "bedroom", "name": "寝室"},
+            {"id": "study", "name": "書斎"},
+        ]
+
+
+class TestDevices:
+    def test_list_all(self, client):
+        res = client.get("/api/v1/devices")
+        assert res.status_code == 200
+        assert [d["id"] for d in res.json()] == [
+            "light-living",
+            "ac-living",
+            "curtain-bedroom",
+            "doorbell-living",
+            "pc-study",
+        ]
+
+    def test_filter_by_room(self, client):
+        res = client.get("/api/v1/devices", params={"room_id": "study"})
+        assert [d["id"] for d in res.json()] == ["pc-study"]
+
+    def test_filter_by_unknown_room_is_empty(self, client):
+        assert client.get("/api/v1/devices", params={"room_id": "nope"}).json() == []
+
+    def test_detail_matches_5_2_example_shape(self, client):
+        body = client.get("/api/v1/devices/ac-living").json()
+        assert set(body) == {"id", "name", "type", "room_id", "online", "state", "updated_at"}
+        assert body["type"] == "aircon"
+        assert body["state"] == {
+            "power": False,
+            "mode": "cool",
+            "target_temp": 26.0,
+            "current_temp": 27.5,
+        }
+        assert body["updated_at"].endswith("+09:00")
+
+    def test_pc_detail_has_capabilities(self, client):
+        body = client.get("/api/v1/devices/pc-study").json()
+        assert body["capabilities"] == ["volume", "slide", "app_launch", "sleep"]
+        assert set(body["state"]) == {"volume", "muted", "cpu_percent", "memory_percent"}
+
+    def test_offline_device(self, app, client):
+        set_offline(app, "light-living")
+        assert client.get("/api/v1/devices/light-living").json()["online"] is False
+
+    def test_detail_not_found(self, client):
+        assert_error(client.get("/api/v1/devices/nope"), 404, "NOT_FOUND")
+
+    def test_detail_with_sql_like_id(self, client):
+        # SEC-09: SQLの記号を含むIDでも単に見つからないだけ
+        assert_error(client.get("/api/v1/devices/x' OR '1'='1"), 404, "NOT_FOUND")
+
+    def test_simulator_progress_is_visible(self, app, client):
+        # シーンでカーテンを動かし、シミュレータを1秒進めると API-03 に反映される
+        client.post("/api/v1/scenes/movie/run")
+        app.state.device_service.tick()
+        assert client.get("/api/v1/devices/curtain-bedroom").json()["state"]["position"] == 90
+
+    def test_state_change_is_not_implemented_yet(self, client):
+        # API-04 は 1.6 で自分が実装する。ここでは 501 であることだけ
+        res = client.patch("/api/v1/devices/ac-living/state", json={"target_temp": 25.5})
+        assert_error(res, 501, "NOT_IMPLEMENTED")
+
+
+class TestApps:
+    def test_list(self, client):
+        res = client.get("/api/v1/devices/pc-study/apps")
+        assert res.status_code == 200
+        assert res.json() == [
+            {"id": "keynote", "name": "Keynote"},
+            {"id": "powerpoint", "name": "PowerPoint"},
+            {"id": "preview", "name": "プレビュー"},
+        ]
+
+    def test_not_pc(self, client):
+        assert_error(client.get("/api/v1/devices/ac-living/apps"), 404, "NOT_FOUND")
+
+    def test_unknown_device(self, client):
+        assert_error(client.get("/api/v1/devices/nope/apps"), 404, "NOT_FOUND")
+
+
+class TestScenes:
+    def test_list(self, client):
+        body = client.get("/api/v1/scenes").json()
+        assert [s["name"] for s in body] == ["おやすみ", "外出", "映画モード"]
+        assert body[2]["actions"][0] == {
+            "device_id": "light-living",
+            "changes": {"power": True, "brightness": 30},
+        }
+
+    def test_run_changes_devices(self, client):
+        res = client.post("/api/v1/scenes/movie/run")
+        assert res.status_code == 200
+        assert res.json() == {"scene_id": "movie", "executed_actions": 2}
+        light = client.get("/api/v1/devices/light-living").json()
+        assert light["state"] == {"power": True, "brightness": 30}
+        curtain = client.get("/api/v1/devices/curtain-bedroom").json()
+        assert curtain["state"]["moving"] is True
+
+    def test_run_publishes_events(self, app, client, monkeypatch):
+        published = []
+        monkeypatch.setattr(app.state.broker, "publish", lambda e, d: published.append((e, d)))
+        client.post("/api/v1/scenes/away/run")
+        # 外出:照明とエアコンは初期状態で既にOFFなので変化なし。カーテンだけが動き出す
+        assert [d["id"] for e, d in published if e == "device_state"] == ["curtain-bedroom"]
+        assert published[-1] == ("scene_done", {"scene_id": "away"})
+
+    def test_run_while_curtain_moving_is_409(self, client):
+        client.post("/api/v1/scenes/movie/run")  # カーテンが閉じ始める
+        assert_error(client.post("/api/v1/scenes/good-night/run"), 409, "DEVICE_BUSY")
+
+    def test_run_with_offline_device_is_503(self, app, client):
+        set_offline(app, "light-living")
+        assert_error(client.post("/api/v1/scenes/movie/run"), 503, "DEVICE_OFFLINE")
+
+    def test_run_unknown(self, client):
+        assert_error(client.post("/api/v1/scenes/nope/run"), 404, "NOT_FOUND")
+
+
+class TestNotifications:
+    def test_list_newest_first(self, app, client):
+        add_notifications(app)
+        body = client.get("/api/v1/notifications").json()
+        assert [n["message"] for n in body] == ["新しい未読", "未読", "古い既読"]
+        assert set(body[0]) == {"id", "device_id", "level", "message", "read", "created_at"}
+
+    def test_list_unread_only(self, app, client):
+        add_notifications(app)
+        body = client.get("/api/v1/notifications", params={"unread": "true"}).json()
+        assert [n["message"] for n in body] == ["新しい未読", "未読"]
+
+    def test_mark_read(self, app, client):
+        add_notifications(app)
+        target = client.get("/api/v1/notifications", params={"unread": "true"}).json()[0]
+        res = client.patch(f"/api/v1/notifications/{target['id']}", json={"read": True})
+        assert res.status_code == 200
+        assert res.json()["read"] is True
+        unread = client.get("/api/v1/notifications", params={"unread": "true"}).json()
+        assert target["id"] not in [n["id"] for n in unread]
+
+    def test_mark_read_not_found(self, client):
+        res = client.patch("/api/v1/notifications/999", json={"read": True})
+        assert_error(res, 404, "NOT_FOUND")
+
+    @pytest.mark.parametrize("body", [{"read": False}, {}, {"read": 1}, {"read": True, "x": 1}])
+    def test_mark_read_invalid_body(self, app, client, body):
+        add_notifications(app)
+        res = client.patch("/api/v1/notifications/1", json=body)
+        assert_error(res, 400, "VALIDATION_ERROR")
+
+    def test_doorbell_notification_appears(self, app, client):
+        app.state.device_service.ring_doorbell("doorbell-living")
+        [n] = client.get("/api/v1/notifications").json()
+        assert n["level"] == "alert"
+        assert n["device_id"] == "doorbell-living"
+
+
+class TestWeather:
+    def test_get(self, client):
+        res = client.get("/api/v1/weather")
+        assert res.status_code == 200
+        body = res.json()
+        assert (body["condition"], body["icon"]) == ("曇り", "cloudy")
+        assert body["temperature"] == 9.5
+        assert body["updated_at"].endswith("+09:00")
+
+    def test_external_failure_is_502(self, db_url):
+        app = make_app(db_url, weather_handler=lambda request: httpx.Response(503))
+        with TestClient(app) as c:
+            assert_error(c.get("/api/v1/weather"), 502, "EXTERNAL_API_ERROR")
+
+
+class TestSettings:
+    def test_get(self, client):
+        assert client.get("/api/v1/settings").json() == {
+            "font_size": "standard",
+            "high_contrast": False,
+            "reduce_motion": False,
+        }
+
+    def test_put(self, client):
+        new = {"font_size": "large", "high_contrast": True, "reduce_motion": True}
+        res = client.put("/api/v1/settings", json=new)
+        assert res.status_code == 200
+        assert res.json() == new
+        assert client.get("/api/v1/settings").json() == new
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"font_size": "huge", "high_contrast": True, "reduce_motion": True},
+            {"font_size": "large", "high_contrast": True},
+            {"font_size": "large", "high_contrast": 1, "reduce_motion": True},
+            {"font_size": "large", "high_contrast": True, "reduce_motion": True, "x": 1},
+        ],
+    )
+    def test_put_invalid(self, client, body):
+        assert_error(client.put("/api/v1/settings", json=body), 400, "VALIDATION_ERROR")
+
+
+class TestEvents:
+    def test_returns_event_stream(self, app, client):
+        # SSE は終わらないストリームのため、TestClient では読まずにエンドポイント関数を直接呼ぶ。
+        # 中身の配信は tests/test_events.py で確かめている
+        class DisconnectedRequest:
+            async def is_disconnected(self):
+                return True
+
+        async def main():
+            res = await events(DisconnectedRequest(), app.state.broker)
+            assert res.media_type == "text/event-stream"
+            assert res.headers["cache-control"] == "no-cache"
+            assert [c async for c in res.body_iterator] == [": connected\n\n"]
+
+        asyncio.run(main())
+
+
+class TestHealth:
+    def test_health(self, client):
+        assert client.get("/api/v1/health").json() == {"status": "ok"}
