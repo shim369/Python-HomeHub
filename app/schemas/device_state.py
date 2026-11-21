@@ -67,6 +67,6 @@ def validate_state_change(device_type: str, payload: Any) -> dict[str, Any]:
     if nulls:
         raise validation_error("null is not allowed", {"fields": nulls})
     if not changes:
-        # 変える項目が1つもない(Q-API-05)
+        # 変える項目が1つもない(Issue #14 で 400 に確定)
         raise validation_error("no fields to change")
     return changes
