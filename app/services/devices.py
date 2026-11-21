@@ -43,7 +43,7 @@ TICK_INTERVAL_SEC = 1.0  # 7.2 1秒ごと
 # 6.2 DEVICE_STATE_LOGS「CPU・メモリの定期更新は記録しない」
 NOT_LOGGED_FIELDS = {"cpu_percent", "memory_percent"}
 
-# ドアホンが鳴ったときの通知(7.2 alert)。文言は設計書にないため仮(Q-SIM-05)
+# ドアホンが鳴ったときの通知(7.2 alert)。文言は Issue #28 で確定
 DOORBELL_MESSAGE = "ドアホンが鳴りました"
 
 SIMULATORS: dict[str, type[DeviceDriver]] = {
