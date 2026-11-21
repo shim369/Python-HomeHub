@@ -18,7 +18,7 @@ CAPABILITIES = ["volume", "slide", "app_launch", "sleep"]
 # 5.2 API-10 で受け付けるコマンド
 COMMANDS = {"slide_next", "slide_prev", "slide_end", "app_launch", "sleep"}
 
-# ゆらがせる範囲。設計書に値がないため仮(Q-SIM-03)
+# ゆらがせる範囲(Issue #26 で確定)
 CPU_RANGE = (5.0, 30.0)
 MEMORY_RANGE = (50.0, 70.0)
 METRICS_INTERVAL = timedelta(seconds=2)  # 7.5 2秒ごと
