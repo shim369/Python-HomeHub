@@ -42,4 +42,4 @@ dev = [
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI の依存性注入は引数の既定値に書く決まりのため
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+extend-immutable-calls = ["fastapi.Body", "fastapi.Depends", "fastapi.Query"]

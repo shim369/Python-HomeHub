@@ -1,12 +1,14 @@
 """API-02・03・04・14 家電(設計書 5.1・5.2)。"""
 
-from fastapi import APIRouter, Depends
+from typing import Any
+
+from fastapi import APIRouter, Body, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AppShortcut, Device
 from app.deps import get_device_service, get_session
-from app.errors import AppError, not_found
+from app.errors import not_found
 from app.schemas.common import ErrorOut
 from app.schemas.devices import AppOut, DeviceOut
 from app.services.devices import DeviceService
@@ -69,12 +71,17 @@ def get_device(
 
 @router.patch(
     "/devices/{device_id}/state",
+    response_model=DeviceOut,
     status_code=200,
     summary="API-04 家電の状態を変更",
 )
-def update_device_state(device_id: str):
-    # TODO(self): 1.6 自分で実装
-    raise AppError(501, "NOT_IMPLEMENTED", "API-04 is not implemented yet")
+def update_device_state(
+    device_id: str,
+    changes: dict[str, Any] = Body(...),
+    service: DeviceService = Depends(get_device_service),
+) -> DeviceOut:
+    device = service.apply_changes(device_id, changes, source="user")
+    return to_device_out(device, service)
 
 
 @router.get(

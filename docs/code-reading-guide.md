@@ -85,7 +85,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | app/deps.py | FastAPI の依存性(app.state からセッション・サービスを取り出す) | — |
 | app/schemas/*.py(device_state 以外) | レスポンスの形 | 5.2 |
 | app/routers/rooms.py | API-01 | 5.1 |
-| app/routers/devices.py | API-02・03・14。API-04 は 501(`TODO(self)`) | 5.1・5.2・1.6 |
+| app/routers/devices.py | API-02・03・04・14。API-04 は 1.6 で「自分」が実装した部分 | 5.1・5.2・1.6 |
 | app/routers/scenes.py | API-05・06 | 5.1 |
 | app/routers/notifications.py | API-07・08 | 5.1・3.1 SC-04 |
 | app/routers/weather.py、app/clients/weather.py | API-09。キャッシュ・タイムアウト・リトライ・WMO コードの変換 | 7.4 |

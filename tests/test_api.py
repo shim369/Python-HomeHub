@@ -134,10 +134,127 @@ class TestDevices:
         app.state.device_service.tick()
         assert client.get("/api/v1/devices/curtain-bedroom").json()["state"]["position"] == 90
 
-    def test_state_change_is_not_implemented_yet(self, client):
-        # API-04 は 1.6 で自分が実装する。ここでは 501 であることだけ
+    def test_update_device_state(self, client):
         res = client.patch("/api/v1/devices/ac-living/state", json={"target_temp": 25.5})
-        assert_error(res, 501, "NOT_IMPLEMENTED")
+        assert res.status_code == 200
+        assert res.json()["state"]["target_temp"] == 25.5
+
+    def test_update_device_state_not_found(self, client):
+        # 手本(AI 作成)。エラーのテストは「準備 → 送る → assert_error で確かめる」の3段
+        # 1. 準備:ここでは不要(存在しない ID を使うだけ)。409 ならカーテンを先に動かす、
+        #    503 なら set_offline(app, ...) を呼ぶ(そのときは引数に app も足す)
+        # 2. 送る:正常系と同じ PATCH。本文は正しい値にして、ID だけを誤りにする
+        res = client.patch("/api/v1/devices/no-such-device/state", json={"power": True})
+        # 3. 確かめる:HTTP ステータスと code の両方(5.3)
+        assert_error(res, 404, "NOT_FOUND")
+
+    def test_update_multiple_fields(self, client):
+        res = client.patch(
+            "/api/v1/devices/ac-living/state",
+            json={"power": True, "mode": "heat", "target_temp": 22.0},
+        )
+        assert res.status_code == 200
+        state = res.json()["state"]
+        assert (state["power"], state["mode"], state["target_temp"]) == (True, "heat", 22.0)
+
+    def test_update_is_persisted(self, client):
+        client.patch("/api/v1/devices/light-living/state", json={"power": True, "brightness": 60})
+        state = client.get("/api/v1/devices/light-living").json()["state"]
+        assert state == {"power": True, "brightness": 60}
+
+    def test_update_publishes_only_changed_fields(self, app, client, monkeypatch):
+        published = []
+        monkeypatch.setattr(app.state.broker, "publish", lambda e, d: published.append((e, d)))
+        client.patch("/api/v1/devices/ac-living/state", json={"target_temp": 25.5})
+        assert len(published) == 1
+        event, data = published[0]
+        assert event == "device_state"
+        assert data["id"] == "ac-living"
+        assert data["state"] == {"target_temp": 25.5}
+
+    def test_update_without_change_publishes_nothing(self, app, client, monkeypatch):
+        published = []
+        monkeypatch.setattr(app.state.broker, "publish", lambda e, d: published.append((e, d)))
+        res = client.patch("/api/v1/devices/ac-living/state", json={"power": False})
+        assert res.status_code == 200
+        assert published == []
+
+    @pytest.mark.parametrize(
+        ("device_id", "body"),
+        [
+            ("ac-living", {"target_temp": 15.5}),  # 下限未満
+            ("ac-living", {"target_temp": 30.5}),  # 上限超え
+            ("ac-living", {"target_temp": 22.3}),  # 0.5刻みでない
+            ("ac-living", {"mode": "turbo"}),  # 選択肢にない
+            ("ac-living", {"power": 1}),  # 型違い(厳密)
+            ("ac-living", {"target_temp": "25"}),  # 型違い
+            ("ac-living", {"current_temp": 20.0}),  # 読み取りのみ
+            ("ac-living", {"unknown": 1}),  # 未定義の項目
+            ("ac-living", {"power": None}),  # null
+            ("ac-living", {}),  # 変える項目なし
+            ("light-living", {"brightness": 5}),
+            ("light-living", {"brightness": 105}),
+            ("light-living", {"brightness": 35}),  # 10刻みでない
+            ("light-living", {"target_temp": 25.0}),  # 他の種類の項目
+            ("curtain-bedroom", {"position": 101}),
+            ("curtain-bedroom", {"position": -1}),
+            ("pc-study", {"volume": 101}),
+            ("pc-study", {"cpu_percent": 1}),  # 読み取りのみ
+        ],
+    )
+    def test_update_invalid_is_400(self, client, device_id, body):
+        res = client.patch(f"/api/v1/devices/{device_id}/state", json=body)
+        assert_error(res, 400, "VALIDATION_ERROR")
+
+    def test_update_non_object_body_is_400(self, client):
+        res = client.patch("/api/v1/devices/ac-living/state", json=[1, 2])
+        assert_error(res, 400, "VALIDATION_ERROR")
+
+    def test_update_invalid_does_not_change_state(self, client):
+        client.patch("/api/v1/devices/ac-living/state", json={"power": True, "target_temp": 99})
+        state = client.get("/api/v1/devices/ac-living").json()["state"]
+        assert state["power"] is False and state["target_temp"] == 26.0
+
+    @pytest.mark.parametrize("temp", [16.0, 30.0])
+    def test_update_temp_boundary_ok(self, client, temp):
+        res = client.patch("/api/v1/devices/ac-living/state", json={"target_temp": temp})
+        assert res.status_code == 200
+        assert res.json()["state"]["target_temp"] == temp
+
+    @pytest.mark.parametrize("position", [0, 100])
+    def test_update_curtain_position_boundary_ok(self, client, position):
+        # 初期位置は100。100は変化なしで200、0は動き出して200
+        res = client.patch("/api/v1/devices/curtain-bedroom/state", json={"position": position})
+        assert res.status_code == 200
+
+    def test_update_keeps_unsent_fields(self, client):
+        before = client.get("/api/v1/devices/ac-living").json()["state"]
+        client.patch("/api/v1/devices/ac-living/state", json={"power": True})
+        after = client.get("/api/v1/devices/ac-living").json()["state"]
+        assert after == {**before, "power": True}
+
+    def test_update_doorbell_is_400(self, client):
+        res = client.patch("/api/v1/devices/doorbell-living/state", json={"power": True})
+        assert_error(res, 400, "VALIDATION_ERROR")
+
+    def test_update_offline_is_503(self, app, client):
+        set_offline(app, "light-living")
+        res = client.patch("/api/v1/devices/light-living/state", json={"power": True})
+        assert_error(res, 503, "DEVICE_OFFLINE")
+
+    def test_update_offline_checked_before_validation(self, app, client):
+        set_offline(app, "light-living")
+        res = client.patch("/api/v1/devices/light-living/state", json={"brightness": 999})
+        assert_error(res, 503, "DEVICE_OFFLINE")
+
+    def test_update_curtain_while_moving_is_409(self, client):
+        client.post("/api/v1/scenes/movie/run")  # カーテンが動き出す
+        res = client.patch("/api/v1/devices/curtain-bedroom/state", json={"position": 50})
+        assert_error(res, 409, "DEVICE_BUSY")
+
+    def test_update_with_sql_like_id_is_404(self, client):
+        res = client.patch("/api/v1/devices/x' OR '1'='1/state", json={"power": True})
+        assert_error(res, 404, "NOT_FOUND")
 
 
 class TestApps:
