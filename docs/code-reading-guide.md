@@ -1,7 +1,7 @@
 # コードを読む順番(フェーズ1:サーバの土台)
 
 フェーズ1で AI が生成したサーバのコードを、設計書(docs/design.md)と照らし合わせながら読むための案内です。
-設計書 1.6 の「生成して読み、説明できる状態にしてから取り込む」ために使います。
+生成したコードを、読んで説明できる状態にしてから取り込むために使います。
 
 - 外側(設定・起動)→ データ(DB)→ 家電(ドライバ)→ つなぎ(サービス)→ 入口(API)の順に読みます。後で読むファイルは、前に読んだファイルを使う関係になっています
 - 各ステップで、対応するテストも一緒に読むと動きが分かりやすくなります。テストは「そのファイルに何を期待しているか」の一覧です
@@ -28,7 +28,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 
 | ファイル | 役割 | 設計書 |
 | --- | --- | --- |
-| CLAUDE.md | 設計書が正であること、1.6 の分担、進め方のルール | 1.3・1.6 |
+| CLAUDE.md | 設計書が正であること、進め方のルール | 1.3 |
 | docs/questions.md | 設計書の曖昧な点と、仮で決めた値の一覧 | 全体 |
 
 ### ステップ2:設定と起動
@@ -85,7 +85,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | app/deps.py | FastAPI の依存性(app.state からセッション・サービスを取り出す) | — |
 | app/schemas/*.py(device_state 以外) | レスポンスの形 | 5.2 |
 | app/routers/rooms.py | API-01 | 5.1 |
-| app/routers/devices.py | API-02・03・04・14。API-04 は 1.6 で「自分」が実装した部分 | 5.1・5.2・1.6 |
+| app/routers/devices.py | API-02・03・04・14 | 5.1・5.2 |
 | app/routers/scenes.py | API-05・06 | 5.1 |
 | app/routers/notifications.py | API-07・08 | 5.1・3.1 SC-04 |
 | app/routers/weather.py、app/clients/weather.py | API-09。キャッシュ・タイムアウト・リトライ・WMO コードの変換 | 7.4 |

@@ -17,15 +17,6 @@ body:
       description: 何を作るか
     validations:
       required: true
-  - type: dropdown
-    id: owner
-    attributes:
-      label: 担当(設計書 1.6)
-      options:
-        - 自分
-        - AI
-    validations:
-      required: true
   - type: textarea
     id: done
     attributes:
