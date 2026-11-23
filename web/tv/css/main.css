@@ -181,9 +181,20 @@ p {
 	text-align: left;
 }
 
+/* アイコン(8.2「画像は SVG アイコンを使う」)。線だけで描き、色は文字色に合わせる */
+.icon {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	flex-shrink: 0;
+}
+
 .device-card__icon {
-	font-size: 56px;
-	line-height: 1;
+	width: 64px;
+	height: 64px;
+	color: var(--color-accent);
 }
 
 .device-card__name {
@@ -233,8 +244,17 @@ p {
 }
 
 .weather__now {
+	display: flex;
+	align-items: center;
+	gap: 16px;
 	font-size: var(--font-heading);
 	font-weight: bold;
+}
+
+.weather__icon {
+	width: 56px;
+	height: 56px;
+	color: #ffc94d;
 }
 
 /* ---- シーン列 ---- */
