@@ -57,6 +57,20 @@ def test_tv_page_is_served():
         assert client.get(path).status_code == 200
 
 
+def test_tv_fonts_are_served():
+    """同梱した Web フォントが /tv/fonts/ から woff2 として配信される(2.2・SEC-07)。"""
+    client = make_client()
+    for name in (
+        "Outfit-Variable",
+        "ZenKakuGothicNew-Regular",
+        "ZenKakuGothicNew-Medium",
+        "ZenKakuGothicNew-Bold",
+    ):
+        res = client.get(f"/tv/fonts/{name}.woff2")
+        assert res.status_code == 200
+        assert res.content[:4] == b"wOF2"
+
+
 def test_remote_page_is_served():
     """/remote/ で「準備中」の仮ページが返る。"""
     res = make_client().get("/remote/")

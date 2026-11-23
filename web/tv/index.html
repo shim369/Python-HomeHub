@@ -7,74 +7,80 @@
 </head>
 <body>
 	<!--
-		ホーム画面 SC-01 の骨組み(設計書 3.3 版1.9)。中身は仮の値で、API にはまだつないでいない。
+		ホーム画面 SC-01 の骨組み(設計書 3.3 版1.9・4.4/4.5 版1.10)。中身は仮の値で、API にはまだつないでいない。
 		フォーカスは focus.js で動かす予定。今は見た目の確認のため、家電カードの左上に
 		is-focused を付けている(4.3 の初期フォーカス)。
 
 		家電カードの状態の見せ方
-		- is-power:電源が入っている・開いている(暖色)
-		- is-net:オンライン(PC、緑)
-		- どちらもなし:停止中・待機中(灰色)
+		- card--power:電源が入っている・開いている(暖色)
+		- card--net:オンライン(PC、緑)
+		- card--idle:停止中・待機中(灰色)
 	-->
-	<div class="home">
+	<div class="stage">
 
 		<main class="main">
 
 			<!-- ===== 左の列:時計・天気・シーン ===== -->
 			<section class="rail" aria-label="概要">
-
-				<!-- 時計:現在時刻、日付、あいさつ、稼働中の台数 -->
 				<div class="hero">
 					<p class="clock num" aria-label="現在時刻">09:00</p>
 					<p class="date">11月23日 日曜日</p>
 					<p class="greeting">おはようございます</p>
 					<p class="summary">
-						<span class="summary__dot" aria-hidden="true"></span>
+						<span class="dot dot--accent" aria-hidden="true"></span>
 						<span>5台中 <strong class="num">2</strong>台が稼働中</span>
 					</p>
 				</div>
 
 				<!-- 天気パネル:表示のみ(フォーカスは当たらない) -->
-				<section class="weather" aria-label="天気 晴れ 12.0℃ 最高15.0℃ 最低8.0℃ 9時更新">
-					<svg class="icon weather__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+				<div class="weather" aria-label="天気 晴れ 12℃ 最高15℃ 最低8℃ 9時更新">
+					<svg class="weather__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
 					<div class="weather__body">
-						<p class="weather__main">
-							<span class="weather__temp num">12.0<span class="weather__unit">℃</span></span>
+						<div class="weather__main">
+							<span class="weather__temp num">12°</span>
 							<span class="weather__cond">晴れ</span>
-						</p>
-						<p class="weather__sub">
-							<span>最高 <b class="num">15.0℃</b></span>
-							<span>最低 <b class="num">8.0℃</b></span>
-						</p>
-						<p class="weather__updated"><span class="num">09:00</span> 更新</p>
+						</div>
+						<div class="weather__sub">
+							<span>最高 <b class="num">15°</b></span>
+							<span>最低 <b class="num">8°</b></span>
+							<span class="muted"><span class="num">09:00</span> 更新</span>
+						</div>
 					</div>
-				</section>
+				</div>
 
 				<!-- シーン(2列×2行):決定で確認ダイアログ(SC-06)を出してから実行する。「すべて」はシーン画面 SC-03 へ -->
 				<nav class="scenes" aria-label="シーン">
-					<p class="label">シーン</p>
+					<h2 class="label">シーン</h2>
 					<div class="scenes__grid">
-						<button class="scene" aria-label="おやすみ 照明を消してカーテンを閉める リモコンの赤ボタンでも実行">
-							<svg class="icon scene__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-							<span class="scene__name">おやすみ</span>
-							<span class="scene__desc">消灯・閉める</span>
+						<button class="scene" type="button" aria-label="おやすみ 照明を消してカーテンを閉める リモコンの赤ボタンでも実行">
+							<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+							<span class="scene__text">
+								<span class="scene__name">おやすみ</span>
+								<span class="scene__desc">消灯・閉める</span>
+							</span>
 							<span class="color-key color-key--red" aria-hidden="true"></span>
 						</button>
-						<button class="scene" aria-label="外出 照明とエアコンを止めてカーテンを閉める リモコンの青ボタンでも実行">
-							<svg class="icon scene__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
-							<span class="scene__name">外出</span>
-							<span class="scene__desc">消灯・空調切</span>
+						<button class="scene" type="button" aria-label="外出 照明とエアコンを止めてカーテンを閉める リモコンの青ボタンでも実行">
+							<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+							<span class="scene__text">
+								<span class="scene__name">外出</span>
+								<span class="scene__desc">照明・空調オフ</span>
+							</span>
 							<span class="color-key color-key--blue" aria-hidden="true"></span>
 						</button>
-						<button class="scene" aria-label="映画モード 照明を30%にしてカーテンを閉める">
-							<svg class="icon scene__icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/></svg>
-							<span class="scene__name">映画モード</span>
-							<span class="scene__desc">照明30%・閉</span>
+						<button class="scene" type="button" aria-label="映画モード 照明を30%にしてカーテンを閉める">
+							<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/></svg>
+							<span class="scene__text">
+								<span class="scene__name">映画モード</span>
+								<span class="scene__desc">暗くして集中</span>
+							</span>
 						</button>
-						<button class="scene scene--more" aria-label="すべてのシーン">
-							<svg class="icon scene__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
-							<span class="scene__name">すべて</span>
-							<span class="scene__desc">シーン一覧</span>
+						<button class="scene" type="button" aria-label="すべてのシーン">
+							<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+							<span class="scene__text">
+								<span class="scene__name">すべて</span>
+								<span class="scene__desc">シーンの一覧</span>
+							</span>
 						</button>
 					</div>
 				</nav>
@@ -82,152 +88,144 @@
 
 			<!-- ===== 右側:部屋タブ・通知・設定・家電カード ===== -->
 			<section class="content" aria-label="家電">
-
 				<header class="topbar">
 					<!-- 部屋タブ:決定で、下の家電カードをその部屋の家電に切り替える -->
-					<nav class="room-tabs" role="tablist" aria-label="部屋">
-						<button class="room-tab" role="tab" aria-selected="true" aria-controls="device-cards">すべて<span class="room-tab__count num">5</span></button>
-						<button class="room-tab" role="tab" aria-selected="false" aria-controls="device-cards">リビング<span class="room-tab__count num">3</span></button>
-						<button class="room-tab" role="tab" aria-selected="false" aria-controls="device-cards">寝室<span class="room-tab__count num">1</span></button>
-						<button class="room-tab" role="tab" aria-selected="false" aria-controls="device-cards">書斎<span class="room-tab__count num">1</span></button>
+					<nav class="tabs" role="tablist" aria-label="部屋">
+						<button class="tab" type="button" role="tab" aria-selected="true" aria-controls="device-cards"><span>すべて</span><span class="tab__count num">5</span></button>
+						<button class="tab" type="button" role="tab" aria-selected="false" aria-controls="device-cards"><span>リビング</span><span class="tab__count num">3</span></button>
+						<button class="tab" type="button" role="tab" aria-selected="false" aria-controls="device-cards"><span>寝室</span><span class="tab__count num">1</span></button>
+						<button class="tab" type="button" role="tab" aria-selected="false" aria-controls="device-cards"><span>書斎</span><span class="tab__count num">1</span></button>
 					</nav>
 					<!-- 通知・設定ボタン -->
 					<div class="topbar__actions">
-						<button class="icon-button" aria-label="通知 未読3件">
-							<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-							<span class="count-badge num" aria-hidden="true">3</span>
+						<button class="icon-btn" type="button" aria-label="通知 未読3件">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+							<span class="badge num" aria-hidden="true">3</span>
 						</button>
-						<button class="icon-button" aria-label="設定">
-							<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
+						<button class="icon-btn" type="button" aria-label="設定">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
 						</button>
 					</div>
 				</header>
 
 				<!-- 家電カード:3列。部屋タブの切り替えで、この中のカードを入れ替える -->
-				<div class="device-cards" id="device-cards" role="tabpanel">
+				<div class="grid" id="device-cards" role="tabpanel">
 
 					<!-- 照明(OFF) -->
-					<button class="device-card is-focused" aria-label="リビングの照明 OFF 明るさ100%">
-						<span class="device-card__head">
-							<span class="tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span>
-							<span class="pill">OFF</span>
+					<button class="card card--idle is-focused" type="button" aria-label="リビングの照明 OFF 明るさ100%">
+						<span class="card__head">
+							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span>
+							<span class="card__badges"><span class="pill">OFF</span></span>
 						</span>
-						<span class="device-card__body">
-							<span class="device-card__title">
-								<span class="device-card__name">リビングの照明</span>
-								<span class="device-card__room">リビング</span>
+						<span class="card__body">
+							<span class="card__title">
+								<span class="card__name">リビングの照明</span>
+								<span class="card__room">リビング</span>
 							</span>
 							<span class="metric">
 								<span class="metric__label">明るさ</span>
 								<span class="metric__value num">100<span class="metric__unit">%</span></span>
 							</span>
-							<span class="bar" aria-hidden="true"><span class="bar__fill" style="--value: 1"></span></span>
+							<span class="bar"><span class="bar__fill" style="--value: 1"></span></span>
 						</span>
 					</button>
 
 					<!-- エアコン(OFF) -->
-					<button class="device-card" aria-label="リビングのエアコン OFF 冷房 設定26.0℃ 室温27.5℃">
-						<span class="device-card__head">
-							<span class="tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 8h12"/><path d="M18.3 17.7a2.5 2.5 0 0 1-3.16 3.83 2.53 2.53 0 0 1-1.14-2V12"/><path d="M6.6 15.6A2 2 0 1 0 10 17v-5"/></svg></span>
-							<span class="pill">OFF</span>
+					<button class="card card--idle" type="button" aria-label="リビングのエアコン OFF 冷房 設定26.0度 室温27.5度">
+						<span class="card__head">
+							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 8h12"/><path d="M18.3 17.7a2.5 2.5 0 0 1-3.16 3.83 2.53 2.53 0 0 1-1.14-2V12"/><path d="M6.6 15.6A2 2 0 1 0 10 17v-5"/></svg></span>
+							<span class="card__badges"><span class="pill">OFF</span></span>
 						</span>
-						<span class="device-card__body">
-							<span class="device-card__title">
-								<span class="device-card__name">リビングのエアコン</span>
-								<span class="device-card__room">リビング・冷房</span>
+						<span class="card__body">
+							<span class="card__title">
+								<span class="card__name">リビングのエアコン</span>
+								<span class="card__room">リビング · 冷房</span>
 							</span>
-							<span class="metric">
+							<span class="metric metric--end">
 								<span class="metric__stack">
 									<span class="metric__label">設定温度</span>
-									<span class="metric__value num">26.0<span class="metric__unit">℃</span></span>
+									<span class="metric__value num">26.0<span class="metric__unit">°</span></span>
 								</span>
-								<span class="aside-chip">室温 <b class="num">27.5℃</b></span>
+								<span class="aside-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>室温 <b class="num">27.5°</b></span>
 							</span>
 						</span>
 					</button>
 
 					<!-- カーテン(開) -->
-					<button class="device-card is-power" aria-label="寝室のカーテン 開 開き具合100%">
-						<span class="device-card__head">
-							<span class="tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18"/><path d="M20 7H8"/><path d="M20 11H8"/><path d="M10 19h10"/><path d="M8 15h12"/><path d="M4 3v14"/><circle cx="4" cy="19" r="2"/></svg></span>
-							<span class="pill">開</span>
+					<button class="card card--power" type="button" aria-label="寝室のカーテン 開 開き具合100%">
+						<span class="card__head">
+							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18"/><path d="M20 7H8"/><path d="M20 11H8"/><path d="M10 19h10"/><path d="M8 15h12"/><path d="M4 3v14"/><circle cx="4" cy="19" r="2"/></svg></span>
+							<span class="card__badges"><span class="pill">開</span></span>
 						</span>
-						<span class="device-card__body">
-							<span class="device-card__title">
-								<span class="device-card__name">寝室のカーテン</span>
-								<span class="device-card__room">寝室</span>
+						<span class="card__body">
+							<span class="card__title">
+								<span class="card__name">寝室のカーテン</span>
+								<span class="card__room">寝室</span>
 							</span>
 							<span class="metric">
 								<span class="metric__label">開き具合</span>
 								<span class="metric__value num">100<span class="metric__unit">%</span></span>
 							</span>
-							<span class="bar" aria-hidden="true"><span class="bar__fill" style="--value: 1"></span></span>
+							<span class="bar"><span class="bar__fill" style="--value: 1"></span></span>
 						</span>
 					</button>
 
 					<!-- ドアホン(待機中) -->
-					<button class="device-card" aria-label="ドアホン 待機中 まだ鳴っていません">
-						<span class="device-card__head">
-							<span class="tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
-							<span class="pill">待機中</span>
+					<button class="card card--idle" type="button" aria-label="ドアホン 待機中 まだ鳴っていません">
+						<span class="card__head">
+							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+							<span class="card__badges"><span class="pill">待機中</span></span>
 						</span>
-						<span class="device-card__body">
-							<span class="device-card__title">
-								<span class="device-card__name">ドアホン</span>
-								<span class="device-card__room">リビング</span>
+						<span class="card__body">
+							<span class="card__title">
+								<span class="card__name">ドアホン</span>
+								<span class="card__room">リビング</span>
 							</span>
 							<span class="metric__stack">
 								<span class="metric__label">最後の呼び出し</span>
-								<span class="metric__text">まだ鳴っていません</span>
+								<span class="doorbell-last">まだ鳴っていません</span>
 							</span>
 						</span>
 					</button>
 
 					<!-- PC(オンライン)。2列分の幅で、CPU・メモリ・音量・接続中のスマホを表示する -->
-					<button class="device-card device-card--wide is-net" aria-label="書斎のPC 実機 オンライン CPU12.5% メモリ63.0% 音量40 接続中のスマホ0台">
-						<span class="device-card__head">
-							<span class="tile"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
-							<span class="device-card__badges">
-								<span class="chip">実機</span>
-								<span class="pill"><span class="dot" aria-hidden="true"></span>オンライン</span>
-							</span>
+					<button class="card card--net card--wide" type="button" aria-label="書斎のPC 実機 オンライン CPU12.5% メモリ63% 音量40 接続中のスマホ0台">
+						<span class="card__head">
+							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+							<span class="card__badges"><span class="chip">実機</span><span class="pill"><span class="dot"></span>オンライン</span></span>
 						</span>
-						<span class="pc-row">
-							<span class="device-card__title">
-								<span class="device-card__name">書斎のPC</span>
-								<span class="device-card__room">書斎</span>
-							</span>
-							<span class="pc-stats">
-								<span class="ring">
-									<span class="ring__chart">
-										<!-- 円周 2πr = 276.5。stroke-dasharray の1つ目が「値 × 円周」 -->
-										<svg viewBox="0 0 104 104" aria-hidden="true">
-											<circle class="ring__track" cx="52" cy="52" r="44"/>
-											<circle class="ring__value" cx="52" cy="52" r="44" stroke-dasharray="34.6 276.5"/>
-										</svg>
-										<span class="ring__text num">12.5</span>
-									</span>
-									<span class="ring__label">CPU %</span>
+						<span class="card__body">
+							<span class="pc-row">
+								<span class="card__title">
+									<span class="card__name">書斎のPC</span>
+									<span class="card__room">書斎</span>
 								</span>
-								<span class="ring">
-									<span class="ring__chart">
-										<svg viewBox="0 0 104 104" aria-hidden="true">
-											<circle class="ring__track" cx="52" cy="52" r="44"/>
-											<circle class="ring__value" cx="52" cy="52" r="44" stroke-dasharray="174.2 276.5"/>
-										</svg>
-										<span class="ring__text num">63.0</span>
+								<span class="pc-stats">
+									<span class="ring">
+										<span class="ring__chart">
+											<!-- 円周 2πr = 276.5。stroke-dasharray の1つ目が「値 × 円周」 -->
+											<svg viewBox="0 0 104 104" aria-hidden="true">
+												<circle class="ring__track" cx="52" cy="52" r="44"/>
+												<circle class="ring__value" cx="52" cy="52" r="44" stroke-dasharray="34.6 276.5"/>
+											</svg>
+											<span class="ring__text num">12.5<small>%</small></span>
+										</span>
+										<span class="ring__label">CPU</span>
 									</span>
-									<span class="ring__label">メモリ %</span>
-								</span>
-								<span class="divider" aria-hidden="true"></span>
-								<span class="pc-meta">
-									<span class="pc-meta__row">
-										<svg class="icon pc-meta__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 5.6a9 9 0 0 1 0 12.8"/></svg>
-										音量 <b class="num">40</b>
+									<span class="ring">
+										<span class="ring__chart">
+											<svg viewBox="0 0 104 104" aria-hidden="true">
+												<circle class="ring__track" cx="52" cy="52" r="44"/>
+												<circle class="ring__value" cx="52" cy="52" r="44" stroke-dasharray="174.2 276.5"/>
+											</svg>
+											<span class="ring__text num">63<small>%</small></span>
+										</span>
+										<span class="ring__label">メモリ</span>
 									</span>
-									<span class="pc-meta__row">
-										<svg class="icon pc-meta__icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
-										スマホ <b class="num">0</b>台
+									<span class="divider"></span>
+									<span class="pc-meta">
+										<span class="pc-meta__row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 5.6a9 9 0 0 1 0 12.8"/></svg>音量 <b class="num">40</b></span>
+										<span class="pc-meta__row"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>スマホ接続 <b class="num">0</b>台</span>
 									</span>
 								</span>
 							</span>
@@ -240,11 +238,10 @@
 
 		<!-- ===== 操作ガイド:使えるキーと、決定で何が起きるか(フォーカス中の要素に合わせて変える) ===== -->
 		<footer class="hintbar">
-			<p class="hintbar__keys">
+			<div class="hintbar__keys">
 				<span class="hint">
-					<span class="key key--arrows" aria-hidden="true">
-						<svg viewBox="0 0 24 24"><path d="M12 3 8 8h8zM12 21l-4-5h8zM3 12l5-4v8zM21 12l-5 4V8z"/></svg>
-					</span>
+					<span class="key key--arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></span>
+					<span class="key key--arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></span>
 					移動
 				</span>
 				<span class="hint">
@@ -255,11 +252,12 @@
 					<span class="color-dot color-dot--red" aria-hidden="true"></span>おやすみ
 					<span class="color-dot color-dot--blue" aria-hidden="true"></span>外出
 				</span>
-			</p>
-			<p class="hintbar__status">
-				<span class="summary__dot summary__dot--net" aria-hidden="true"></span>
-				<span>サーバに接続中</span>
-			</p>
+			</div>
+			<div class="hintbar__status">
+				<span class="dot dot--net" aria-hidden="true"></span>
+				<span class="num brand">Python-HomeHub</span>
+				<span>· サーバに接続中</span>
+			</div>
 		</footer>
 	</div>
 	<script type="module" src="js/screens/home.js"></script>
