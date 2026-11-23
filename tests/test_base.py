@@ -47,13 +47,21 @@ def test_health():
     assert res.json() == {"status": "ok"}
 
 
-def test_tv_and_remote_pages_are_served():
-    """/tv/ と /remote/ で「準備中」の仮ページが返る。"""
+def test_tv_page_is_served():
+    """/tv/ でホーム画面(SC-01)と、その CSS・JavaScript が配信される。"""
     client = make_client()
-    for path in ("/tv/", "/remote/"):
-        res = client.get(path)
-        assert res.status_code == 200
-        assert "準備中" in res.text
+    res = client.get("/tv/")
+    assert res.status_code == 200
+    assert 'id="device-cards"' in res.text
+    for path in ("/tv/css/main.css", "/tv/js/keymap.js"):
+        assert client.get(path).status_code == 200
+
+
+def test_remote_page_is_served():
+    """/remote/ で「準備中」の仮ページが返る。"""
+    res = make_client().get("/remote/")
+    assert res.status_code == 200
+    assert "準備中" in res.text
 
 
 def test_docs_available_in_local_mode():

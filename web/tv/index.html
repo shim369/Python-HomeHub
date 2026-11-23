@@ -3,8 +3,92 @@
 <head>
   <meta charset="UTF-8">
   <title>Python-HomeHub</title>
+  <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
-  <p>準備中</p>
+  <!--
+    ホーム画面 SC-01 の骨組み(設計書 3.3)。中身は仮の文字で、API にはまだつないでいない。
+    フォーカスは focus.js で動かす予定。今は見た目の確認のため、家電カードの左上に
+    is-focused を付けている(4.3 の初期フォーカス)。
+  -->
+  <main class="home">
+
+    <!-- ヘッダー:現在時刻、通知ボタン(未読数バッジ)、設定ボタン -->
+    <header class="header">
+      <p class="header__clock" aria-label="現在時刻">09:00</p>
+      <div class="header__buttons">
+        <button class="header__button" aria-label="通知 未読3件">
+          通知<span class="badge" aria-hidden="true">3</span>
+        </button>
+        <button class="header__button" aria-label="設定">設定</button>
+      </div>
+    </header>
+
+    <!-- 部屋タブ:決定で、下の家電カードをその部屋の家電に切り替える -->
+    <nav class="room-tabs" role="tablist" aria-label="部屋">
+      <button class="room-tab" role="tab" aria-selected="true" aria-controls="device-cards">すべて</button>
+      <button class="room-tab" role="tab" aria-selected="false" aria-controls="device-cards">リビング</button>
+      <button class="room-tab" role="tab" aria-selected="false" aria-controls="device-cards">寝室</button>
+      <button class="room-tab" role="tab" aria-selected="false" aria-controls="device-cards">書斎</button>
+    </nav>
+
+    <!-- 家電カード:3列。部屋タブの切り替えで、この中のカードを入れ替える -->
+    <section class="devices" aria-label="家電">
+      <div class="device-cards" id="device-cards" role="tabpanel">
+        <button class="device-card is-focused" aria-label="リビングの照明 OFF">
+          <span class="device-card__icon" aria-hidden="true">💡</span>
+          <span class="device-card__name">リビングの照明</span>
+          <span class="device-card__state">OFF</span>
+        </button>
+        <button class="device-card" aria-label="リビングのエアコン OFF 設定26.0℃">
+          <span class="device-card__icon" aria-hidden="true">❄️</span>
+          <span class="device-card__name">リビングのエアコン</span>
+          <span class="device-card__state">OFF・26.0℃</span>
+        </button>
+        <button class="device-card" aria-label="寝室のカーテン 開 100%">
+          <span class="device-card__icon" aria-hidden="true">🪟</span>
+          <span class="device-card__name">寝室のカーテン</span>
+          <span class="device-card__state">開 100%</span>
+        </button>
+        <button class="device-card" aria-label="ドアホン">
+          <span class="device-card__icon" aria-hidden="true">🔔</span>
+          <span class="device-card__name">ドアホン</span>
+          <span class="device-card__state">—</span>
+        </button>
+        <button class="device-card" aria-label="書斎のPC 実機 音量40">
+          <span class="device-card__icon" aria-hidden="true">💻</span>
+          <span class="device-card__name">書斎のPC <span class="badge badge--real">実機</span></span>
+          <span class="device-card__state">音量 40</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 天気パネル:表示のみ -->
+    <section class="weather panel" aria-label="天気">
+      <p class="panel__title">天気</p>
+      <p class="weather__now"><span aria-hidden="true">☀️</span> 12.0℃</p>
+      <p class="panel__row">最高 15.0℃ / 最低 8.0℃</p>
+      <p class="panel__note">更新 09:00</p>
+    </section>
+
+    <!-- PCの状態パネル:表示のみ -->
+    <section class="pc-status panel" aria-label="PCの状態">
+      <p class="panel__title">PCの状態</p>
+      <p class="panel__row">CPU 12.5%</p>
+      <p class="panel__row">メモリ 63.0%</p>
+      <p class="panel__row">音量 40</p>
+      <p class="panel__note">接続中のスマホ 0台</p>
+    </section>
+
+    <!-- シーン列:決定で確認ダイアログ(SC-06)を出してから実行する。「すべて」はシーン画面 SC-03 へ -->
+    <nav class="scenes" aria-label="シーン">
+      <button class="scene">おやすみ</button>
+      <button class="scene">外出</button>
+      <button class="scene">映画モード</button>
+      <button class="scene">すべて</button>
+    </nav>
+
+  </main>
+  <script type="module" src="js/screens/home.js"></script>
 </body>
 </html>

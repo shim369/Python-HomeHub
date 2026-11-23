@@ -1,0 +1,279 @@
+/*
+ * TV 画面の共通スタイル(設計書 3.3・4.4・4.5)。1920×1080 を基準にする。
+ * 他の解像度での拡大縮小(1.3)は、まだ入れていない。
+ */
+
+:root {
+  /* 色。フォーカスの枠が白(4.4)なので、背景は暗くして枠が見えるようにする */
+  --color-bg: #101418;
+  --color-surface: #1e252c;
+  --color-surface-strong: #2a333c;
+  --color-text: #f2f4f6;
+  --color-text-sub: #b8c0c8;
+  --color-accent: #4da3ff;
+  --color-badge: #e5484d;
+  --color-focus: #ffffff;
+
+  /* 大きさ(4.5) */
+  --safe-x: 96px;      /* セーフエリア 左右 */
+  --safe-y: 54px;      /* セーフエリア 上下 */
+  --gap: 24px;         /* フォーカスできる要素の間隔 24px 以上 */
+  --min-target: 120px; /* フォーカスできる要素 最小 120×120 */
+  --font-body: 28px;   /* 本文 28px 以上 */
+  --font-heading: 40px;
+  --radius: 16px;
+
+  /* フォーカスのアニメーション(4.4)。「動きを減らす」では 0 にする予定 */
+  --focus-duration: 150ms;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+  font-size: var(--font-body);
+  line-height: 1.4;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+p {
+  margin: 0;
+}
+
+/* ---- 画面の配置(3.3) ----
+ * セーフエリアの内側を、次の形の grid に分ける。
+ *   ヘッダー
+ *   部屋タブ
+ *   家電カード(約70%) | 天気パネル
+ *   家電カード          | PCの状態パネル
+ *   シーン列
+ */
+.home {
+  width: 100%;
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+  display: grid;
+  grid-template-columns: 7fr 3fr;
+  grid-template-rows: 120px var(--min-target) 1fr 1fr var(--min-target);
+  grid-template-areas:
+    "header  header"
+    "tabs    tabs"
+    "devices weather"
+    "devices pc"
+    "scenes  scenes";
+  gap: var(--gap);
+}
+
+/* ---- ヘッダー(高さ 120px) ---- */
+.header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header__clock {
+  font-size: var(--font-heading);
+  font-weight: bold;
+}
+
+.header__buttons {
+  display: flex;
+  gap: var(--gap);
+}
+
+.header__button {
+  position: relative;
+  min-width: var(--min-target);
+  height: var(--min-target);
+  padding: 0 32px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+/* 未読数のバッジ。数字が色だけに頼らないよう、文字で出す(8.3) */
+.badge {
+  display: inline-block;
+  min-width: 44px;
+  margin-left: 12px;
+  padding: 2px 10px;
+  border-radius: 22px;
+  background: var(--color-badge);
+  font-size: 24px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.badge--real {
+  background: var(--color-accent);
+  color: #08121c;
+}
+
+/* ---- 部屋タブ ---- */
+.room-tabs {
+  grid-area: tabs;
+  display: flex;
+  gap: var(--gap);
+}
+
+.room-tab {
+  min-width: 200px;
+  height: var(--min-target);
+  padding: 0 40px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text-sub);
+}
+
+/* 選択中の部屋。色だけでなく下線(形)でも分かるようにする */
+.room-tab[aria-selected="true"] {
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font-weight: bold;
+  box-shadow: inset 0 -6px 0 var(--color-accent);
+}
+
+/* ---- 家電カード(3列) ---- */
+.devices {
+  grid-area: devices;
+  min-height: 0;
+}
+
+.device-cards {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: calc((100% - var(--gap)) / 2);
+  gap: var(--gap);
+}
+
+.device-card {
+  min-height: var(--min-target);
+  padding: 24px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.device-card__icon {
+  font-size: 56px;
+  line-height: 1;
+}
+
+.device-card__name {
+  font-weight: bold;
+}
+
+.device-card__state {
+  color: var(--color-text-sub);
+}
+
+/* オフライン時はグレー表示(3.3・8.1)。文字でも「オフライン」と出す予定 */
+.device-card.is-offline {
+  opacity: 0.5;
+}
+
+/* ---- 天気パネル・PCの状態パネル(表示のみ) ---- */
+.weather {
+  grid-area: weather;
+}
+
+.pc-status {
+  grid-area: pc;
+}
+
+.panel {
+  min-height: 0;
+  padding: 24px 32px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel__title {
+  color: var(--color-text-sub);
+}
+
+.panel__row {
+  font-weight: bold;
+}
+
+.panel__note {
+  margin-top: auto;
+  color: var(--color-text-sub);
+  font-size: 24px;
+}
+
+.weather__now {
+  font-size: var(--font-heading);
+  font-weight: bold;
+}
+
+/* ---- シーン列 ---- */
+.scenes {
+  grid-area: scenes;
+  display: flex;
+  gap: var(--gap);
+}
+
+.scene {
+  flex: 1;
+  height: var(--min-target);
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: bold;
+}
+
+/* ---- フォーカス(4.4) ----
+ * 太さ 6px の白い枠 + 外側に白の光彩。色だけに頼らず形でも分かるようにする。
+ * 拡大は transform だけを使い、周りの配置を動かさない。
+ */
+.is-focused {
+  outline: 6px solid var(--color-focus);
+  outline-offset: 0;
+  box-shadow: 0 0 24px 6px rgba(255, 255, 255, 0.6);
+}
+
+.device-card,
+.room-tab,
+.header__button,
+.scene {
+  transition: transform var(--focus-duration) ease-out;
+}
+
+/* フォーカス中のカードは 1.08 倍 */
+.device-card.is-focused {
+  transform: scale(1.08);
+}
+
+/* ブラウザ標準のフォーカス表示は使わない(枠は focus.js が付ける) */
+button:focus {
+  outline: none;
+}
+
+button.is-focused:focus {
+  outline: 6px solid var(--color-focus);
+}
