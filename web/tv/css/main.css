@@ -7,29 +7,43 @@
  * - 文字と背景のコントラスト比 4.5:1 以上(4.5)
  * - 状態は色だけでなく、文字(ON・OFF など)とアイコンでも示す(8.3)
  * - アニメーションは transform と opacity だけ(8.2)
+ * - 外部フォントは読み込まない(SEC-07 の CSP で禁止されるため)
  */
 
 :root {
-	/* ---- 色 ----
-	 * フォーカスの枠が白(4.4)なので、背景は暗くして枠が目立つようにする */
-	--color-bg: #0b0f14;
-	--color-surface: #161d25;
-	--color-surface-raised: #1d2630;
-	--color-surface-focus: #26313d;
-	--color-line: rgba(255, 255, 255, 0.08);
-	--color-text: #f3f6f9;
-	--color-text-sub: #a9b4bf;
-	--color-text-on-tone: #0b0f14;
-	--color-accent: #4da3ff;
-	--color-alert: #ff5d5d;
-	--color-focus: #ffffff;
+	/* ---- 色 ---- */
+	--bg: #0b0d11;
+	--surface: #14171d;
+	--surface-focus: #1f232b;
+	--tile-off: #22262e;
+	--line: rgba(255, 255, 255, 0.06);
+	--line-strong: rgba(255, 255, 255, 0.1);
 
-	/* 家電の種類ごとの色。ON のときにアイコンと状態のラベルに使う */
-	--tone-light: #ffc94d;
-	--tone-aircon: #5cc8ff;
-	--tone-curtain: #4fd1a5;
-	--tone-doorbell: #c4a7ff;
-	--tone-pc: #4da3ff;
+	--text: #f4f1ea;
+	--text-2: #a9afb8;
+	--text-3: #8a909a;
+
+	/* 電源が入っている・開いている(暖色) */
+	--power: #ffb547;
+	--power-ink: #1a1206;
+	--power-soft: rgba(255, 181, 71, 0.15);
+	--power-line: rgba(255, 181, 71, 0.3);
+	--power-bg: #1b1813;
+	--power-bg-focus: #28231b;
+
+	/* オンライン(緑) */
+	--net: #6fd3b0;
+	--net-ink: #06231a;
+	--net-soft: rgba(111, 211, 176, 0.14);
+
+	--alert: #ff6b5e;
+	--alert-ink: #1a0605;
+	--focus: #ffffff;
+
+	/* ---- 文字 ----
+	 * 日本語はシステムのゴシック体。数字は細い字が出せる欧文フォントを優先する(どれも端末内のもの) */
+	--font-ja: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+	--font-num: "Helvetica Neue", "Segoe UI", Roboto, var(--font-ja);
 
 	/* ---- 大きさ(4.5) ---- */
 	--safe-x: 96px;
@@ -38,13 +52,12 @@
 	--min-target: 120px;
 	--font-body: 28px;
 	--font-heading: 40px;
-	--font-display: 64px;
-	--radius-lg: 24px;
-	--radius-md: 16px;
-	--radius-pill: 999px;
+	--r-card: 30px;
+	--r-btn: 24px;
 
 	/* ---- 動き(4.4)。「動きを減らす」では 0 にする予定 ---- */
 	--focus-duration: 150ms;
+	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 * {
@@ -58,26 +71,22 @@ body {
 	width: 100%;
 	height: 100%;
 	overflow: hidden;
-	color: var(--color-text);
-	font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font-ja);
 	font-size: var(--font-body);
 	line-height: 1.3;
 	-webkit-font-smoothing: antialiased;
 }
 
-body {
-	background:
-		radial-gradient(1400px 800px at 0% 0%, rgba(77, 163, 255, 0.16), transparent 60%),
-		radial-gradient(1000px 700px at 100% 100%, rgba(79, 209, 165, 0.08), transparent 60%),
-		var(--color-bg);
-}
-
 button {
 	font: inherit;
 	color: inherit;
-	border: none;
 	background: none;
+	border: 0;
 	padding: 0;
+	margin: 0;
+	text-align: left;
 	cursor: pointer;
 }
 
@@ -85,26 +94,18 @@ p {
 	margin: 0;
 }
 
-strong {
-	font-weight: 700;
-}
-
-/* 数字の幅をそろえ、値が変わっても横にずれないようにする */
-.header__clock,
-.device-card__value,
-.weather__temp,
-.weather__range,
-.pc-status__value,
-.room-tab__count,
-.count-badge {
+/* 数字。幅をそろえ、値が変わっても横にずれないようにする */
+.num {
+	font-family: var(--font-num);
 	font-variant-numeric: tabular-nums;
 }
 
 /* アイコン(8.2)。線だけで描き、色は文字色(currentColor)に合わせる */
 .icon {
+	display: block;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 1.75;
+	stroke-width: 1.8;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 	flex-shrink: 0;
@@ -138,16 +139,6 @@ strong {
 	gap: var(--gap);
 }
 
-/* 面(カード・パネル・ボタン)の共通の見た目 */
-.header__button,
-.room-tab,
-.device-card,
-.panel,
-.scene {
-	background: linear-gradient(180deg, var(--color-surface-raised), var(--color-surface));
-	box-shadow: inset 0 0 0 1px var(--color-line), 0 8px 24px rgba(0, 0, 0, 0.25);
-}
-
 /* ==== ヘッダー(高さ 120px) ==== */
 .header {
 	grid-area: header;
@@ -156,16 +147,22 @@ strong {
 	justify-content: space-between;
 }
 
+.header__time {
+	display: flex;
+	align-items: baseline;
+	gap: 28px;
+}
+
 .header__clock {
-	font-size: var(--font-display);
-	font-weight: 700;
+	font-size: 104px;
+	font-weight: 200;
 	line-height: 1;
-	letter-spacing: 0.02em;
+	letter-spacing: -0.04em;
 }
 
 .header__date {
-	margin-top: 8px;
-	color: var(--color-text-sub);
+	color: var(--text-2);
+	letter-spacing: 0.04em;
 }
 
 .header__buttons {
@@ -177,16 +174,19 @@ strong {
 	height: var(--min-target);
 	min-width: var(--min-target);
 	padding: 0 36px;
-	border-radius: var(--radius-lg);
+	border-radius: var(--r-btn);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--line);
 	display: flex;
 	align-items: center;
 	gap: 14px;
+	color: #e2dfd8;
 	font-weight: 700;
 }
 
 .header__icon {
-	width: 40px;
-	height: 40px;
+	width: 36px;
+	height: 36px;
 }
 
 /* 未読数。数字で示し、色だけに頼らない(8.3) */
@@ -194,10 +194,9 @@ strong {
 	min-width: 48px;
 	height: 48px;
 	padding: 0 12px;
-	border-radius: var(--radius-pill);
-	background: var(--color-alert);
-	color: var(--color-text-on-tone);
-	font-size: var(--font-body);
+	border-radius: 24px;
+	background: var(--alert);
+	color: var(--alert-ink);
 	font-weight: 700;
 	line-height: 48px;
 	text-align: center;
@@ -213,34 +212,38 @@ strong {
 .room-tab {
 	height: var(--min-target);
 	min-width: 220px;
-	padding: 0 40px;
-	border-radius: var(--radius-lg);
+	padding: 0 36px 0 40px;
+	border-radius: var(--r-btn);
+	box-shadow: inset 0 0 0 1px var(--line-strong);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: 16px;
-	color: var(--color-text-sub);
+	color: var(--text-2);
 	font-weight: 700;
 }
 
 .room-tab__count {
-	min-width: 44px;
-	padding: 0 10px;
-	border-radius: var(--radius-pill);
-	background: rgba(255, 255, 255, 0.08);
-	color: var(--color-text-sub);
+	min-width: 48px;
+	height: 48px;
+	padding: 0 12px;
+	border-radius: 24px;
+	background: rgba(255, 255, 255, 0.07);
+	color: #c9cdd3;
+	line-height: 48px;
+	text-align: center;
 }
 
-/* 選択中の部屋。色に加えて、塗りつぶしの形でも分かるようにする */
+/* 選択中の部屋。塗りつぶしの形でも分かるようにする */
 .room-tab[aria-selected="true"] {
-	background: var(--color-accent);
-	color: var(--color-text-on-tone);
-	box-shadow: 0 8px 24px rgba(77, 163, 255, 0.35);
+	background: var(--text);
+	color: var(--bg);
+	box-shadow: none;
 }
 
 .room-tab[aria-selected="true"] .room-tab__count {
-	background: rgba(11, 15, 20, 0.18);
-	color: var(--color-text-on-tone);
+	background: rgba(11, 13, 17, 0.12);
+	color: var(--bg);
 }
 
 /* ==== 家電カード(3列) ==== */
@@ -252,115 +255,200 @@ strong {
 .device-cards {
 	height: 100%;
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	grid-auto-rows: calc((100% - var(--gap)) / 2);
 	gap: var(--gap);
 }
 
 .device-card {
-	--tone: var(--color-text-sub);
 	position: relative;
-	overflow: hidden;
 	min-height: var(--min-target);
 	padding: 24px 28px;
-	border-radius: var(--radius-lg);
+	border-radius: var(--r-card);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--line);
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	text-align: left;
-}
-
-.device-card--light { --tone: var(--tone-light); }
-.device-card--aircon { --tone: var(--tone-aircon); }
-.device-card--curtain { --tone: var(--tone-curtain); }
-.device-card--doorbell { --tone: var(--tone-doorbell); }
-.device-card--pc { --tone: var(--tone-pc); }
-
-.device-card__top {
-	width: 100%;
-	display: flex;
-	align-items: center;
 	justify-content: space-between;
 }
 
-/* アイコンの台。OFF は灰色、ON は家電の色で塗る */
-.device-card__icon-wrap {
+/* 電源が入っている・開いている家電は、カードごと暖色に寄せる */
+.device-card.is-power {
+	background: var(--power-bg);
+	box-shadow: inset 0 0 0 1px var(--power-line);
+}
+
+.device-card__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+}
+
+.device-card__body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.device-card__name {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	font-size: 30px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+/* アイコンのタイル。停止中は灰色、電源が入っていれば暖色、オンラインなら緑で塗る */
+.tile {
 	width: 64px;
 	height: 64px;
 	border-radius: 20px;
-	background: rgba(255, 255, 255, 0.06);
-	color: var(--color-text-sub);
+	background: var(--tile-off);
+	color: var(--text-2);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
 
-.device-card__icon {
-	width: 40px;
-	height: 40px;
+.tile .icon {
+	width: 34px;
+	height: 34px;
 }
 
-.device-card.is-on .device-card__icon-wrap {
-	background: var(--tone);
-	color: var(--color-text-on-tone);
-	box-shadow: 0 0 32px -4px var(--tone);
+.is-power .tile {
+	background: var(--power);
+	color: var(--power-ink);
+	box-shadow: 0 10px 30px rgba(255, 181, 71, 0.33);
+}
+
+.is-net .tile {
+	background: var(--net);
+	color: var(--net-ink);
+	box-shadow: 0 10px 30px rgba(111, 211, 176, 0.3);
 }
 
 /* 状態のラベル(ON・OFF・開 など)。色だけでなく文字で状態を示す(8.3) */
-.status {
-	padding: 4px 18px;
-	border-radius: var(--radius-pill);
-	background: rgba(255, 255, 255, 0.08);
-	color: var(--color-text-sub);
-	font-weight: 700;
-}
-
-.device-card.is-on .status {
-	background: var(--tone);
-	color: var(--color-text-on-tone);
-}
-
-.device-card__name {
-	margin-top: auto;
-	font-size: 30px;
-	font-weight: 700;
-	display: flex;
+.pill {
+	display: inline-flex;
 	align-items: center;
-	gap: 12px;
+	gap: 10px;
+	padding: 4px 18px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.06);
+	color: var(--text-2);
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	white-space: nowrap;
 }
 
-.device-card__sub {
-	color: var(--color-text-sub);
+.is-power .pill {
+	background: var(--power-soft);
+	color: var(--power);
 }
 
-.device-card__value {
-	margin-top: 6px;
-	color: var(--color-text-sub);
+.is-net .pill {
+	background: var(--net-soft);
+	color: var(--net);
 }
 
-.device-card__value strong {
-	color: var(--color-text);
-	font-size: var(--font-heading);
-	line-height: 1;
-}
-
-/* カーテンの開き具合をカードの下端に細い帯で示す(.meter より優先させる) */
-.device-card .device-card__meter {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	height: 8px;
-	border-radius: 0;
+.dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--net);
 }
 
 /* PC のカードの「実機」(3.3) */
-.real-badge {
-	padding: 2px 14px;
-	border-radius: var(--radius-pill);
-	box-shadow: inset 0 0 0 2px var(--tone-pc);
-	color: var(--tone-pc);
+.chip {
+	padding: 4px 14px;
+	border-radius: 999px;
+	box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.18);
+	color: var(--text-2);
+	font-weight: 700;
 	font-size: var(--font-body);
+	white-space: nowrap;
+}
+
+/* 数値の行:左にラベル、右に大きな細字の値 */
+.metric {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.metric__labels {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.metric__label {
+	color: var(--text-2);
+	white-space: nowrap;
+}
+
+.metric__note {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-3);
+	white-space: nowrap;
+}
+
+.metric__value {
+	font-size: 56px;
+	font-weight: 300;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.metric__unit {
+	margin-left: 4px;
+	font-size: var(--font-body);
+	color: var(--text-2);
+}
+
+.metric--stack {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+}
+
+.metric__text {
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+/* 細いバー(明るさ・開き具合・音量)。値は --value(0〜1)で渡す。
+ * 幅ではなく transform で伸ばし、配置を動かさない(8.2) */
+.bar {
+	position: relative;
+	display: block;
+	height: 6px;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.08);
+	overflow: hidden;
+}
+
+.bar__fill {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	background: #4a505a;
+	transform: scaleX(var(--value, 0));
+	transform-origin: left center;
+}
+
+.is-power .bar__fill {
+	background: var(--power);
+}
+
+.is-net .bar__fill {
+	background: var(--net);
 }
 
 /* オフライン時はグレー表示(3.3・8.1)。状態のラベルにも「オフライン」と出す */
@@ -368,140 +456,171 @@ strong {
 	opacity: 0.45;
 }
 
-/* ==== メーター(カーテンの開き具合、CPU・メモリ使用率) ====
- * 値は --value(0〜1)で渡す。幅ではなく transform で伸ばし、配置を動かさない(8.2) */
-.meter {
-	position: relative;
-	display: block;
-	height: 12px;
-	border-radius: var(--radius-pill);
-	background: rgba(255, 255, 255, 0.1);
-	overflow: hidden;
+/* ==== 天気パネル・PCの状態パネル(表示のみ) ==== */
+.panel {
+	min-height: 0;
+	padding: 28px 32px;
+	border-radius: var(--r-card);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.meter__fill {
+.panel__title {
+	color: var(--text-3);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+}
+
+.weather {
+	grid-area: weather;
+	display: flex;
+	align-items: center;
+	gap: 28px;
+}
+
+.weather__icon {
+	width: 72px;
+	height: 72px;
+	color: #ffc872;
+	stroke-width: 1.6;
+}
+
+.weather__body {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.weather__main {
+	display: flex;
+	align-items: baseline;
+	gap: 18px;
+}
+
+.weather__temp {
+	font-size: 80px;
+	font-weight: 300;
+	line-height: 1;
+	letter-spacing: -0.03em;
+}
+
+.weather__unit {
+	font-size: var(--font-heading);
+	color: var(--text-2);
+}
+
+.weather__cond {
+	font-size: var(--font-heading);
+	font-weight: 700;
+}
+
+.weather__sub {
+	display: flex;
+	gap: 24px;
+	color: var(--text-2);
+}
+
+.weather__sub b {
+	color: var(--text);
+	font-weight: 400;
+}
+
+.weather__updated {
+	color: var(--text-3);
+}
+
+.pc-status {
+	grid-area: pc;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+
+.pc-status__body {
+	display: flex;
+	align-items: flex-end;
+	gap: 24px;
+}
+
+.ring {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+}
+
+.ring__chart {
+	position: relative;
+	width: 104px;
+	height: 104px;
+}
+
+.ring__chart svg {
+	display: block;
+	width: 104px;
+	height: 104px;
+	transform: rotate(-90deg);
+}
+
+.ring__track {
+	fill: none;
+	stroke: rgba(255, 255, 255, 0.08);
+	stroke-width: 8;
+}
+
+.ring__value {
+	fill: none;
+	stroke: var(--net);
+	stroke-width: 8;
+	stroke-linecap: round;
+}
+
+.ring__text {
 	position: absolute;
 	top: 0;
 	right: 0;
 	bottom: 0;
 	left: 0;
-	background: var(--tone, var(--color-accent));
-	transform: scaleX(var(--value, 0));
-	transform-origin: left center;
-}
-
-/* ==== 天気パネル・PCの状態パネル(表示のみ) ==== */
-.panel {
-	min-height: 0;
-	padding: 24px 32px;
-	border-radius: var(--radius-lg);
-	display: flex;
-	flex-direction: column;
-}
-
-.panel__title {
-	color: var(--color-text-sub);
-	font-weight: 700;
-}
-
-.panel__note {
-	margin-top: auto;
-	color: var(--color-text-sub);
-}
-
-.weather {
-	grid-area: weather;
-}
-
-.weather__main {
-	margin-top: 8px;
 	display: flex;
 	align-items: center;
-	gap: 16px;
+	justify-content: center;
 }
 
-.weather__icon {
-	width: 64px;
-	height: 64px;
-	color: var(--tone-light);
+.ring__label {
+	color: var(--text-2);
+	white-space: nowrap;
 }
 
-.weather__temp {
-	font-size: var(--font-display);
-	font-weight: 700;
-	line-height: 1;
+.divider {
+	align-self: stretch;
+	width: 1px;
+	background: var(--line-strong);
 }
 
-.weather__unit {
-	font-size: var(--font-heading);
-	color: var(--color-text-sub);
-}
-
-.weather__condition {
-	margin-left: auto;
-	font-size: var(--font-heading);
-	font-weight: 700;
-}
-
-.weather__range {
-	margin-top: 12px;
-	display: flex;
-	gap: 28px;
-	color: var(--color-text-sub);
-}
-
-.temp-high {
-	color: #ff9b8a;
-}
-
-.temp-low {
-	color: #8ac8ff;
-}
-
-.pc-status {
-	grid-area: pc;
-	--tone: var(--tone-pc);
-}
-
-.pc-status__meters {
-	margin-top: 12px;
+.pc-status__meta {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 18px;
+	padding-bottom: 6px;
 }
 
 .pc-status__row {
-	display: grid;
-	grid-template-columns: 96px 1fr 104px;
-	align-items: center;
-	gap: 16px;
-}
-
-.pc-status__label {
-	color: var(--color-text-sub);
-}
-
-.pc-status__value {
-	font-weight: 700;
-	text-align: right;
-}
-
-.pc-status__footer {
-	margin-top: auto;
-	display: flex;
-	gap: 32px;
-	color: var(--color-text-sub);
-}
-
-.pc-status__item {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 12px;
+	color: var(--text-2);
+}
+
+.pc-status__row b {
+	font-size: var(--font-heading);
+	font-weight: 300;
+	color: var(--text);
 }
 
 .pc-status__icon {
-	width: 32px;
-	height: 32px;
+	width: 30px;
+	height: 30px;
 }
 
 /* ==== シーン列 ==== */
@@ -514,37 +633,53 @@ strong {
 .scene {
 	position: relative;
 	flex: 1;
+	min-width: 0;
 	height: var(--min-target);
-	border-radius: var(--radius-lg);
+	padding: 0 28px;
+	border-radius: var(--r-btn);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--line);
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	gap: 16px;
+	gap: 20px;
+	color: #e2dfd8;
+}
+
+.scene__icon {
+	width: 40px;
+	height: 40px;
+	color: var(--power);
+}
+
+.scene--more .scene__icon {
+	color: var(--text-2);
+}
+
+.scene__text {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.scene__name {
 	font-size: 30px;
 	font-weight: 700;
 }
 
-.scene__icon {
-	width: 44px;
-	height: 44px;
-	color: var(--color-accent);
-}
-
-.scene--more {
-	color: var(--color-text-sub);
-}
-
-.scene--more .scene__icon {
-	color: var(--color-text-sub);
+.scene__desc {
+	color: var(--text-3);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* リモコンのカラーボタンで実行できるシーンの目印(4.1 赤=おやすみ、青=外出) */
 .color-key {
 	position: absolute;
 	top: 20px;
-	right: 24px;
-	width: 20px;
-	height: 20px;
+	right: 22px;
+	width: 18px;
+	height: 18px;
 	border-radius: 50%;
 }
 
@@ -564,25 +699,31 @@ strong {
 .room-tab,
 .device-card,
 .scene {
-	transition: transform var(--focus-duration) ease-out;
+	transition: transform var(--focus-duration) var(--ease);
 }
 
 .is-focused {
-	outline: 6px solid var(--color-focus);
+	position: relative;
+	z-index: 2;
+	outline: 6px solid var(--focus);
 	outline-offset: 0;
-	background: var(--color-surface-focus);
-	box-shadow: 0 0 0 1px var(--color-line), 0 0 40px 8px rgba(255, 255, 255, 0.35);
+	background: var(--surface-focus);
+	box-shadow: 0 0 40px 6px rgba(244, 241, 234, 0.3), 0 30px 70px rgba(0, 0, 0, 0.6);
 }
 
-/* 選択中の部屋タブにフォーカスが当たったときは、選択中の色を保つ */
+.device-card.is-power.is-focused {
+	background: var(--power-bg-focus);
+}
+
+/* 選択中の部屋タブは白いので、枠との間に隙間をあけて枠が見えるようにする */
 .room-tab[aria-selected="true"].is-focused {
-	background: var(--color-accent);
+	background: var(--text);
+	outline-offset: 6px;
 }
 
-/* フォーカス中のカードは 1.08 倍。前に出して隣のカードに重なっても見えるようにする */
+/* フォーカス中のカードは 1.08 倍 */
 .device-card.is-focused {
 	transform: scale(1.08);
-	z-index: 1;
 }
 
 /* ブラウザ標準のフォーカス表示は使わない(枠は focus.js が is-focused で付ける) */
@@ -591,5 +732,5 @@ button:focus {
 }
 
 button.is-focused:focus {
-	outline: 6px solid var(--color-focus);
+	outline: 6px solid var(--focus);
 }
