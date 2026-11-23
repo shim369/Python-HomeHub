@@ -166,6 +166,8 @@ svg {
 
 .clock {
 	display: block;
+	/* 数字の上端を、右側の部屋タブ・ボタンの上端にそろえる(文字の枠の上に約22pxの余白があるため) */
+	margin-top: -22px;
 	margin-left: -8px;
 	font-size: 172px;
 	font-weight: 200;
