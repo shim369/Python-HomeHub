@@ -497,6 +497,11 @@ svg {
 	grid-column: span 2;
 }
 
+/* 部屋タブで絞り込んだときに隠すカード。.card の display: flex が hidden 属性より優先されるため、明示する */
+.card[hidden] {
+	display: none;
+}
+
 /* 電源オン */
 .card--power {
 	background: var(--warm-bg);

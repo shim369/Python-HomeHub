@@ -15,7 +15,8 @@ function jsFiles(dir) {
 
 describe("TV 画面の JavaScript は ES2017 の書き方だけで書く", () => {
 	it.each(jsFiles(ROOT).map((p) => [p.slice(ROOT.length), p]))("%s", (_name, path) => {
-		// ES2018 以降の構文(?. ?? ** の代入 など)があると、ここで構文エラーになる
+		// ES2018 以降の構文(?. ?? オブジェクトのスプレッド {...a} など)があると、ここで構文エラーになる。
+		// 確かめるのは書き方だけ。新しい関数(structuredClone など)を使っていても、ここでは見つけられない
 		expect(() => parse(readFileSync(path, "utf8"), { ecmaVersion: 2017, sourceType: "module" })).not.toThrow();
 	});
 

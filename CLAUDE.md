@@ -19,6 +19,8 @@
 uv sync                                   # 依存関係のインストール
 uv run alembic upgrade head               # DB の作成と初期データ
 uv run uvicorn app.main:app --reload      # 起動(http://localhost:8000/tv/)
-uv run pytest                             # テスト(分岐カバレッジ付き)
+uv run pytest                             # サーバのテスト(分岐カバレッジ付き)
 uv run ruff check . && uv run ruff format --check .
+npm install                               # 画面のテストの道具(Vitest・jsdom・acorn)のインストール
+npm test                                  # 画面のテスト(tests/web/。ES2017 の書き方の確認を含む)
 ```

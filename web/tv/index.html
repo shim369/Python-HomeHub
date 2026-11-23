@@ -9,7 +9,7 @@
 	<!--
 		ホーム画面 SC-01 の骨組み(設計書 3.3 版1.9・4.4/4.5 版1.10)。中身は仮の値で、API にはまだつないでいない。
 		フォーカスは focus.js が is-focused を付けて動かす(初期フォーカスは家電カードの左上、4.3)。
-		data-room は部屋タブの切り替え、data-hint は操作ガイドの「OK ○○」に使う。
+		data-room は部屋タブの切り替え(値は部屋の ID。API-01 の id と同じ)、data-hint は操作ガイドの「OK ○○」に使う。
 
 		家電カードの状態の見せ方
 		- card--power:電源が入っている・開いている(暖色)
@@ -92,9 +92,9 @@
 					<!-- 部屋タブ:決定で、下の家電カードをその部屋の家電に切り替える -->
 					<nav class="tabs" role="tablist" aria-label="部屋">
 						<button class="tab" type="button" role="tab" data-room="all" data-hint="すべての家電を表示する" aria-selected="true" aria-controls="device-cards"><span>すべて</span><span class="tab__count num">5</span></button>
-						<button class="tab" type="button" role="tab" data-room="リビング" data-hint="リビングの家電を表示する" aria-selected="false" aria-controls="device-cards"><span>リビング</span><span class="tab__count num">3</span></button>
-						<button class="tab" type="button" role="tab" data-room="寝室" data-hint="寝室の家電を表示する" aria-selected="false" aria-controls="device-cards"><span>寝室</span><span class="tab__count num">1</span></button>
-						<button class="tab" type="button" role="tab" data-room="書斎" data-hint="書斎の家電を表示する" aria-selected="false" aria-controls="device-cards"><span>書斎</span><span class="tab__count num">1</span></button>
+						<button class="tab" type="button" role="tab" data-room="living" data-hint="リビングの家電を表示する" aria-selected="false" aria-controls="device-cards"><span>リビング</span><span class="tab__count num">3</span></button>
+						<button class="tab" type="button" role="tab" data-room="bedroom" data-hint="寝室の家電を表示する" aria-selected="false" aria-controls="device-cards"><span>寝室</span><span class="tab__count num">1</span></button>
+						<button class="tab" type="button" role="tab" data-room="study" data-hint="書斎の家電を表示する" aria-selected="false" aria-controls="device-cards"><span>書斎</span><span class="tab__count num">1</span></button>
 					</nav>
 					<!-- 通知・設定ボタン -->
 					<div class="topbar__actions">
@@ -112,7 +112,7 @@
 				<div class="grid" id="device-cards" role="tabpanel">
 
 					<!-- 照明(OFF) -->
-					<button class="card card--idle" type="button" data-room="リビング" data-hint="リビングの照明を操作する" aria-label="リビングの照明 OFF 明るさ100%">
+					<button class="card card--idle" type="button" data-room="living" data-hint="リビングの照明を操作する" aria-label="リビングの照明 OFF 明るさ100%">
 						<span class="card__head">
 							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span>
 							<span class="card__badges"><span class="pill">OFF</span></span>
@@ -131,7 +131,7 @@
 					</button>
 
 					<!-- エアコン(OFF) -->
-					<button class="card card--idle" type="button" data-room="リビング" data-hint="リビングのエアコンを操作する" aria-label="リビングのエアコン OFF 冷房 設定26.0度 室温27.5度">
+					<button class="card card--idle" type="button" data-room="living" data-hint="リビングのエアコンを操作する" aria-label="リビングのエアコン OFF 冷房 設定26.0度 室温27.5度">
 						<span class="card__head">
 							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 8h12"/><path d="M18.3 17.7a2.5 2.5 0 0 1-3.16 3.83 2.53 2.53 0 0 1-1.14-2V12"/><path d="M6.6 15.6A2 2 0 1 0 10 17v-5"/></svg></span>
 							<span class="card__badges"><span class="pill">OFF</span></span>
@@ -152,7 +152,7 @@
 					</button>
 
 					<!-- カーテン(開) -->
-					<button class="card card--power" type="button" data-room="寝室" data-hint="寝室のカーテンを操作する" aria-label="寝室のカーテン 開 開き具合100%">
+					<button class="card card--power" type="button" data-room="bedroom" data-hint="寝室のカーテンを操作する" aria-label="寝室のカーテン 開 開き具合100%">
 						<span class="card__head">
 							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18"/><path d="M20 7H8"/><path d="M20 11H8"/><path d="M10 19h10"/><path d="M8 15h12"/><path d="M4 3v14"/><circle cx="4" cy="19" r="2"/></svg></span>
 							<span class="card__badges"><span class="pill">開</span></span>
@@ -171,7 +171,7 @@
 					</button>
 
 					<!-- ドアホン(待機中) -->
-					<button class="card card--idle" type="button" data-room="リビング" data-hint="ドアホンを操作する" aria-label="ドアホン 待機中 まだ鳴っていません">
+					<button class="card card--idle" type="button" data-room="living" data-hint="ドアホンの履歴を見る" aria-label="ドアホン 待機中 まだ鳴っていません">
 						<span class="card__head">
 							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
 							<span class="card__badges"><span class="pill">待機中</span></span>
@@ -189,7 +189,7 @@
 					</button>
 
 					<!-- PC(オンライン)。2列分の幅で、CPU・メモリ・音量・接続中のスマホを表示する -->
-					<button class="card card--net card--wide" type="button" data-room="書斎" data-hint="書斎のPCを操作する" aria-label="書斎のPC 実機 オンライン CPU12.5% メモリ63% 音量40 接続中のスマホ0台">
+					<button class="card card--net card--wide" type="button" data-room="study" data-hint="書斎のPCを操作する" aria-label="書斎のPC 実機 オンライン CPU12.5% メモリ63% 音量40 接続中のスマホ0台">
 						<span class="card__head">
 							<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
 							<span class="card__badges"><span class="chip">実機</span><span class="pill"><span class="dot"></span>オンライン</span></span>

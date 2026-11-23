@@ -17,6 +17,11 @@ export function startRouter(doc, screen) {
 	doc.addEventListener("keydown", function (event) {
 		var action = toAction(event.key);
 		if (!action) {
+			// 開発中のキーボードのスペースキーは、ボタンの標準動作でクリック(=決定)になってしまうため止める。
+			// リモコンにスペースキーはないので、4.1 の割り当てには入れない
+			if (event.key === " ") {
+				event.preventDefault();
+			}
 			return;
 		}
 		// ボタンの標準動作(Enter でクリック、Backspace で戻るなど)を止め、画面側で処理する

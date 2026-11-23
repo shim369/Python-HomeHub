@@ -55,6 +55,12 @@ describe("router", () => {
 		expect(event.defaultPrevented).toBe(false);
 	});
 
+	it("スペースキーは画面に渡さず、ボタンの標準動作(クリック)も止める", () => {
+		const event = key(" ");
+		expect(calls).toEqual([]);
+		expect(event.defaultPrevented).toBe(true);
+	});
+
 	it("ボタンのクリックは、フォーカスを移してから決定として渡す", () => {
 		const scene = document.querySelector(".scene");
 		scene.click();
