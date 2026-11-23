@@ -13,10 +13,10 @@ var BASE_HEIGHT = 1080;
  * @param {HTMLElement} stage 1920×1080 で作った画面の要素
  */
 function fit(stage) {
-  var scale = Math.min(window.innerWidth / BASE_WIDTH, window.innerHeight / BASE_HEIGHT);
-  var x = (window.innerWidth - BASE_WIDTH * scale) / 2;
-  var y = (window.innerHeight - BASE_HEIGHT * scale) / 2;
-  stage.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")";
+	var scale = Math.min(window.innerWidth / BASE_WIDTH, window.innerHeight / BASE_HEIGHT);
+	var x = (window.innerWidth - BASE_WIDTH * scale) / 2;
+	var y = (window.innerHeight - BASE_HEIGHT * scale) / 2;
+	stage.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")";
 }
 
 /**
@@ -24,8 +24,8 @@ function fit(stage) {
  * @param {HTMLElement} stage 1920×1080 で作った画面の要素
  */
 export function startScaling(stage) {
-  fit(stage);
-  window.addEventListener("resize", function () {
-    fit(stage);
-  });
+	fit(stage);
+	window.addEventListener("resize", function () {
+		fit(stage);
+	});
 }

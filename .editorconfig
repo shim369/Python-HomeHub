@@ -1,0 +1,29 @@
+# エディタの書式の設定(https://editorconfig.org)
+# VS Code では拡張機能「EditorConfig for VS Code」を入れると、この設定に合わせて自動で書く。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 画面(HTML・CSS・JavaScript)はタブ
+[*.{html,css,js}]
+indent_style = tab
+indent_size = 4
+
+# Python はスペース4つ(インデントが文法の一部で、ruff もスペースが前提)
+[*.py]
+indent_style = space
+indent_size = 4
+
+# YAML はスペース2つ(YAML はタブを使えない)
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# TOML(pyproject.toml)はスペース4つ
+[*.toml]
+indent_style = space
+indent_size = 4
