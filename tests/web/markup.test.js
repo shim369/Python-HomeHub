@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadHomeDom } from "./helpers.js";
+import { renderHomeFixture } from "./helpers.js";
 
 const css = readFileSync(resolve(process.cwd(), "web/tv/css/main.css"), "utf8");
 
@@ -10,7 +10,7 @@ const css = readFileSync(resolve(process.cwd(), "web/tv/css/main.css"), "utf8");
 const ROOM_IDS = ["living", "bedroom", "study"];
 
 describe("部屋タブの絞り込み", () => {
-	beforeEach(() => loadHomeDom());
+	beforeEach(() => renderHomeFixture());
 
 	it("隠したカードは画面から消える(.card の display: flex より hidden を優先する)", () => {
 		expect(css).toMatch(/\.card\[hidden\]\s*\{[^}]*display:\s*none/);
@@ -29,7 +29,7 @@ describe("部屋タブの絞り込み", () => {
 });
 
 describe("操作ガイド", () => {
-	beforeEach(() => loadHomeDom());
+	beforeEach(() => renderHomeFixture());
 
 	it("フォーカスの当たる要素には、すべて data-hint がある", () => {
 		const items = document.querySelectorAll(".tab, .icon-btn, #device-cards .card, .scene");

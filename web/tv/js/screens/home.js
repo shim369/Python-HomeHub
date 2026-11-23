@@ -1,17 +1,33 @@
 /**
- * ホーム画面 SC-01(設計書 3.3・4.3 版1.9)。
+ * ホーム画面 SC-01(設計書 3.3・4.3 版1.9・7.3)。
  *
- * - focusMap:4.3 の移動表をそのまま写したもの
- * - 決定キー:部屋タブは下の家電カードをその部屋に切り替える
- * - 操作ガイド:フォーカス中の要素の data-hint を「OK ○○」に出す(3.3)
+ * - createHomeScreen:フォーカス(4.3 の移動表を写した focusMap)、決定キー、操作ガイド
+ * - startHomeData:API から読み込んで描き、SSE で状態を更新し、時計と天気を定期的に更新する
  *
- * 家電カード・シーン・通知・設定の決定で開く画面(SC-02〜06)は、まだない。
+ * 描画そのものは home-render.js。家電カード・シーン・通知・設定の決定で開く画面(SC-02〜06)は、まだない。
  */
 
 import { createFocusManager } from "../focus.js";
+import {
+	applyRoomFilter,
+	renderCards,
+	renderClock,
+	renderScenes,
+	renderSummary,
+	renderTabs,
+	renderUnread,
+	renderWeather,
+	updateCard,
+} from "./home-render.js";
+
+/** 時計を描き直す間隔 */
+export var CLOCK_INTERVAL_MS = 10 * 1000;
+
+/** 天気を取り直す間隔(サーバのキャッシュと同じ 10分。7.4) */
+export var WEATHER_INTERVAL_MS = 10 * 60 * 1000;
 
 /**
- * ホーム画面を作る。
+ * ホーム画面のフォーカスと操作を作る。
  * @param {Document} doc
  * @param {object} [options] focus.js の createFocusManager に渡すオプション(テスト用)
  */
@@ -24,7 +40,7 @@ export function createHomeScreen(doc, options) {
 	}
 
 	function tabs() {
-		return all(".tabs .tab");
+		return all("#room-tabs .tab");
 	}
 
 	/** 表示中の家電カードだけを並び順で返す */
@@ -34,15 +50,12 @@ export function createHomeScreen(doc, options) {
 		});
 	}
 
-	/** 部屋タブの決定:下の家電カードをその部屋の家電に切り替える(4.3)。フォーカスは動かさない */
+	/** 部屋タブの決定:下の家電カードをその部屋に切り替える(4.3)。フォーカスは動かさない */
 	function selectRoom(tab) {
-		var room = tab.getAttribute("data-room");
 		tabs().forEach(function (t) {
 			t.setAttribute("aria-selected", String(t === tab));
 		});
-		all("#device-cards .card").forEach(function (card) {
-			card.hidden = !(room === "all" || card.getAttribute("data-room") === room);
-		});
+		applyRoomFilter(doc, tab.getAttribute("data-room"));
 	}
 
 	var focusMap = {
@@ -88,7 +101,7 @@ export function createHomeScreen(doc, options) {
 			},
 			scenes: {
 				items: function () {
-					return all(".scenes__grid .scene");
+					return all("#scenes .scene");
 				},
 				columns: 2,
 				edges: { right: "cards" },
@@ -104,12 +117,16 @@ export function createHomeScreen(doc, options) {
 		onAction: function () {},
 	};
 
+	function showHint(el) {
+		if (hint) {
+			hint.textContent = el.getAttribute("data-hint") || "";
+		}
+	}
+
 	var manager = createFocusManager(focusMap, {
 		now: opts.now,
 		onFocus: function (el) {
-			if (hint) {
-				hint.textContent = el.getAttribute("data-hint") || "";
-			}
+			showHint(el);
 			if (opts.onFocus) {
 				opts.onFocus(el);
 			}
@@ -121,5 +138,140 @@ export function createHomeScreen(doc, options) {
 		handleAction: manager.handleAction,
 		focusElement: manager.focusElement,
 		current: manager.current,
+		/** 描き直しで操作ガイドの文言が変わったときに出し直す */
+		refreshHint: function () {
+			var cur = manager.current();
+			if (cur) {
+				showHint(cur.element);
+			}
+		},
+	};
+}
+
+/**
+ * ホーム画面のデータを読み込んで描き、以後の更新をつなぐ。
+ * @param {Document} doc
+ * @param {object} screen createHomeScreen の戻り値
+ * @param {object} api web/shared/js/api.js の createApi の戻り値
+ * @param {object} store web/shared/js/store.js の createStore の戻り値
+ * @param {object} [options]
+ * @param {object} [options.timers] setInterval の代わり(テスト用)
+ * @param {function(): Date} [options.now] 現在時刻(テスト用)
+ * @param {function(Error)} [options.onError] 読み込みに失敗したとき(テスト用。既定はコンソールに出す。8.4)
+ * @returns {Promise<{close: function()}>} 読み込みが終わったら解決する
+ */
+export async function startHomeData(doc, screen, api, store, options) {
+	var opts = options || {};
+	var timers = opts.timers || window;
+	var now = opts.now || function () {
+		return new Date();
+	};
+	var onError = opts.onError || function (e) {
+		// 8.4:画面のエラーは開発時のみブラウザのコンソールに出す
+		console.error("[SC-01]", e);
+	};
+
+	// ストアが変わったら、変わったところだけを描き直す
+	store.subscribe(function (change, payload) {
+		var s = store.get();
+		if (change === "devices" || change === "rooms") {
+			renderTabs(doc, s.rooms, s.devices);
+			renderCards(doc, s.devices, s.rooms);
+			renderSummary(doc, s.devices);
+			screen.refreshHint();
+		} else if (change === "device") {
+			// ID をセレクタに埋め込まず、属性を比べて探す(ID に記号が入ってもセレクタが壊れないように)
+			var card = Array.prototype.filter.call(doc.querySelectorAll("#device-cards .card"), function (c) {
+				return c.getAttribute("data-id") === payload.id;
+			})[0];
+			var room = s.rooms.filter(function (r) {
+				return r.id === payload.room_id;
+			})[0];
+			if (card) {
+				updateCard(card, payload, room ? room.name : "");
+			}
+			renderSummary(doc, s.devices);
+		} else if (change === "scenes") {
+			renderScenes(doc, s.scenes);
+		} else if (change === "weather") {
+			renderWeather(doc, s.weather);
+		} else if (change === "unread") {
+			renderUnread(doc, s.unreadCount);
+		}
+	});
+
+	// 時計・日付・あいさつ
+	renderClock(doc, now());
+	var clockTimer = timers.setInterval(function () {
+		renderClock(doc, now());
+	}, CLOCK_INTERVAL_MS);
+
+	// 天気。取得できなければ「—」(8.1)。ほかの読み込みとは別に行い、遅くても待たない(8.2)
+	async function loadWeather() {
+		try {
+			store.setWeather(await api.getWeather());
+		} catch (e) {
+			store.setWeather(null);
+		}
+	}
+	loadWeather();
+	var weatherTimer = timers.setInterval(loadWeather, WEATHER_INTERVAL_MS);
+
+	// 全家電の取り直し(SSE の再接続後、SSE を使えないときのポーリング。7.3)
+	async function reloadDevices() {
+		try {
+			store.setDevices(await api.getDevices());
+		} catch (e) {
+			onError(e);
+		}
+	}
+
+	try {
+		var results = await Promise.all([api.getRooms(), api.getDevices(), api.getScenes(), api.getNotifications(true)]);
+		store.setRooms(results[0]);
+		store.setDevices(results[1]);
+		store.setScenes(results[2]);
+		store.setUnreadCount(results[3].length);
+	} catch (e) {
+		// TODO: 接続エラー画面(SC-08)ができたら、そちらを出す
+		onError(e);
+	}
+
+	// 読み込みのあとで初期フォーカスを当てる(4.2 の1)
+	screen.start();
+
+	var connDot = doc.getElementById("conn-dot");
+	var connText = doc.getElementById("conn-text");
+	function showConnection(connected) {
+		if (connDot) {
+			connDot.classList.toggle("dot--off", !connected);
+		}
+		if (connText) {
+			connText.textContent = connected ? "· サーバに接続中" : "· サーバに再接続しています";
+		}
+	}
+
+	var events = api.openEvents({
+		device_state: function (event) {
+			store.applyDeviceState(event);
+		},
+		notification: function (n) {
+			store.addNotification(n);
+		},
+		resync: reloadDevices,
+		open: function () {
+			showConnection(true);
+		},
+		error: function () {
+			showConnection(false);
+		},
+	});
+
+	return {
+		close: function () {
+			events.close();
+			timers.clearInterval(clockTimer);
+			timers.clearInterval(weatherTimer);
+		},
 	};
 }

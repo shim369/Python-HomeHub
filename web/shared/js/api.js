@@ -1,0 +1,189 @@
+/**
+ * サーバの REST API と SSE を呼ぶ部品(設計書 2.3・5章・7.3)。TV 画面とスマホ画面の両方で使う。
+ *
+ * - エラーは 5.3 の共通形式 {"error": {"code", "message", "details"}} を ApiError にして投げる
+ * - 通信そのものに失敗したときは code が "NETWORK_ERROR" の ApiError(8.1「サーバに接続できない」)
+ * - SSE(API-12)を使えないブラウザでは、5秒ごとの取り直しに切り替える(7.3)
+ */
+
+/** API の場所(5章) */
+export var API_BASE = "/api/v1";
+
+/** SSE を使えないときに取り直す間隔(7.3) */
+export var POLLING_INTERVAL_MS = 5000;
+
+/** SSE のイベントの種類(5.2) */
+export var EVENT_TYPES = ["device_state", "notification", "scene_done"];
+
+/**
+ * API のエラー。code は 5.3 の値か、通信できなかったときの "NETWORK_ERROR"。
+ * @param {number} status HTTP ステータス(通信できなかったときは 0)
+ * @param {string} code
+ * @param {string} message
+ * @param {object} [details]
+ */
+export class ApiError extends Error {
+	constructor(status, code, message, details) {
+		super(message);
+		this.name = "ApiError";
+		this.status = status;
+		this.code = code;
+		this.details = details || {};
+	}
+}
+
+/**
+ * API の呼び出し口を作る。
+ * @param {object} [options]
+ * @param {function} [options.fetch] fetch の代わり(テスト用)
+ * @param {function} [options.EventSource] EventSource の代わり(テスト用)。null なら SSE を使わない
+ * @param {object} [options.timers] setInterval・clearInterval の代わり(テスト用)
+ * @param {string} [options.base] API の場所
+ */
+export function createApi(options) {
+	var opts = options || {};
+	var fetchFn = opts.fetch || window.fetch.bind(window);
+	var EventSourceClass = "EventSource" in opts ? opts.EventSource : window.EventSource;
+	var timers = opts.timers || window;
+	var base = opts.base || API_BASE;
+
+	/** API を呼び、成功なら JSON を返す。失敗なら ApiError を投げる */
+	async function request(method, path, body) {
+		var init = { method: method, headers: { Accept: "application/json" } };
+		if (body !== undefined) {
+			init.headers["Content-Type"] = "application/json";
+			init.body = JSON.stringify(body);
+		}
+		var res;
+		try {
+			res = await fetchFn(base + path, init);
+		} catch (e) {
+			throw new ApiError(0, "NETWORK_ERROR", "cannot connect to server");
+		}
+		var data = null;
+		try {
+			data = await res.json();
+		} catch (e) {
+			data = null;
+		}
+		if (!res.ok) {
+			var err = data && data.error ? data.error : {};
+			throw new ApiError(
+				res.status,
+				err.code || "INTERNAL_ERROR",
+				err.message || "request failed",
+				err.details,
+			);
+		}
+		return data;
+	}
+
+	/**
+	 * 状態変化・通知の受け取りを始める(API-12)。
+	 * @param {object} handlers
+	 * @param {function(object)} [handlers.device_state] 家電の状態が変わった(変わった項目だけ)
+	 * @param {function(object)} [handlers.notification] 通知が届いた
+	 * @param {function(object)} [handlers.scene_done] シーンの実行が終わった
+	 * @param {function()} [handlers.resync] 全家電を取り直すべきとき(再接続した・SSE を使えない)
+	 * @param {function()} [handlers.open] つながった(再接続を含む)
+	 * @param {function()} [handlers.error] 接続が切れた(ブラウザが自動で再接続する)
+	 * @returns {{close: function()}}
+	 */
+	function openEvents(handlers) {
+		if (!EventSourceClass) {
+			// SSE を使えないブラウザは、5秒ごとに API-02 で取り直す(7.3)
+			var timer = timers.setInterval(function () {
+				if (handlers.resync) {
+					handlers.resync();
+				}
+			}, POLLING_INTERVAL_MS);
+			return {
+				close: function () {
+					timers.clearInterval(timer);
+				},
+			};
+		}
+		var source = new EventSourceClass(base + "/events");
+		var disconnected = false;
+		EVENT_TYPES.forEach(function (type) {
+			source.addEventListener(type, function (event) {
+				if (handlers[type]) {
+					handlers[type](JSON.parse(event.data));
+				}
+			});
+		});
+		source.addEventListener("open", function () {
+			// 切れたあとの再接続では、その間の変化を取りこぼしているので取り直す(7.3)
+			if (disconnected && handlers.resync) {
+				handlers.resync();
+			}
+			disconnected = false;
+			if (handlers.open) {
+				handlers.open();
+			}
+		});
+		source.addEventListener("error", function () {
+			disconnected = true;
+			if (handlers.error) {
+				handlers.error();
+			}
+		});
+		return {
+			close: function () {
+				source.close();
+			},
+		};
+	}
+
+	return {
+		/** API-01 部屋の一覧 */
+		getRooms: function () {
+			return request("GET", "/rooms");
+		},
+		/** API-02 家電の一覧と現在の状態 */
+		getDevices: function () {
+			return request("GET", "/devices");
+		},
+		/** API-03 家電1台の詳細 */
+		getDevice: function (deviceId) {
+			return request("GET", "/devices/" + encodeURIComponent(deviceId));
+		},
+		/** API-04 家電の状態を変更(変える項目だけ送る) */
+		updateDeviceState: function (deviceId, changes) {
+			return request("PATCH", "/devices/" + encodeURIComponent(deviceId) + "/state", changes);
+		},
+		/** API-05 シーンの一覧 */
+		getScenes: function () {
+			return request("GET", "/scenes");
+		},
+		/** API-06 シーンを実行 */
+		runScene: function (sceneId) {
+			return request("POST", "/scenes/" + encodeURIComponent(sceneId) + "/run");
+		},
+		/** API-07 通知の一覧。unread が true なら未読だけ */
+		getNotifications: function (unread) {
+			return request("GET", "/notifications" + (unread ? "?unread=true" : ""));
+		},
+		/** API-08 通知を既読にする */
+		markNotificationRead: function (notificationId) {
+			return request("PATCH", "/notifications/" + encodeURIComponent(notificationId), { read: true });
+		},
+		/** API-09 現在の天気 */
+		getWeather: function () {
+			return request("GET", "/weather");
+		},
+		/** API-11 表示設定 */
+		getSettings: function () {
+			return request("GET", "/settings");
+		},
+		/** API-11 表示設定の変更 */
+		putSettings: function (settings) {
+			return request("PUT", "/settings", settings);
+		},
+		/** API-13 死活監視 */
+		health: function () {
+			return request("GET", "/health");
+		},
+		openEvents: openEvents,
+	};
+}

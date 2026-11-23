@@ -257,11 +257,22 @@ export function createFocusManager(map, options) {
 		return false;
 	}
 
-	/** 初期フォーカスを当てる(4.2 の1) */
+	/**
+	 * 初期フォーカスを当てる(4.2 の1)。最初のグループが空(データを読み込めなかったなど)のときは、
+	 * 要素のある別のグループから始め、必ず1つにフォーカスが当たるようにする
+	 */
 	function start() {
-		var el = entryOf(map.initial, null);
-		if (el) {
-			setFocus(map.initial, el);
+		var ids = [map.initial].concat(
+			Object.keys(map.groups).filter(function (id) {
+				return id !== map.initial;
+			}),
+		);
+		for (var i = 0; i < ids.length; i++) {
+			var el = entryOf(ids[i], null);
+			if (el) {
+				setFocus(ids[i], el);
+				return;
+			}
 		}
 	}
 

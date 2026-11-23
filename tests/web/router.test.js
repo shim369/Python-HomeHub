@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startRouter } from "../../web/tv/js/router.js";
-import { loadHomeDom } from "./helpers.js";
+import { renderHomeFixture } from "./helpers.js";
 
 describe("router", () => {
 	let calls;
 	let focused;
 	let listeners;
 	beforeEach(() => {
-		loadHomeDom();
+		renderHomeFixture();
 		// document は使い回されるので、テストごとに登録した listener を外す
 		listeners = [];
 		const add = document.addEventListener.bind(document);

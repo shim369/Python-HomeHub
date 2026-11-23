@@ -221,6 +221,11 @@ svg {
 	background: var(--net);
 }
 
+/* サーバとの接続が切れているとき(操作ガイドの右端。3.3) */
+.dot--off {
+	background: var(--alert);
+}
+
 /* 天気 */
 .weather {
 	display: flex;

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FOCUS_CLASS } from "../../web/tv/js/focus.js";
 import { createHomeScreen } from "../../web/tv/js/screens/home.js";
-import { focusedName, loadHomeDom, press, startHome, visibleCards } from "./helpers.js";
+import { focusedName, press, renderHomeFixture, startHome, visibleCards } from "./helpers.js";
 
 // 「すべて」のときの家電カードの並び(3列):
 //   照明   エアコン  カーテン
@@ -220,7 +220,7 @@ describe("その他", () => {
 	});
 
 	it("onFocus オプションが呼ばれる", () => {
-		loadHomeDom();
+		renderHomeFixture();
 		const seen = [];
 		const h = createHomeScreen(document, { onFocus: (el) => seen.push(el) });
 		h.start();
