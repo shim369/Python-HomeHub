@@ -11,6 +11,7 @@ from app.services.events import EventBroker, event_stream, format_sse
 
 
 def test_format_sse():
+    """SSE の1件分が「event: 種類」「data: JSON」の形になり、日時は ISO 8601 になる。"""
     dt = datetime(2026, 11, 18, 9, 0, 5, tzinfo=APP_TZ)
     text = format_sse("device_state", {"id": "ac-living", "state": {"power": True}, "at": dt})
     assert text == (
@@ -20,15 +21,19 @@ def test_format_sse():
 
 
 def test_format_sse_rejects_unknown_types():
+    """JSON にできない値は TypeError。"""
     with pytest.raises(TypeError):
         format_sse("device_state", {"x": object()})
 
 
 def test_publish_without_loop_is_ignored():
+    """イベントループを設定する前の publish は、何もせずに終わる。"""
     EventBroker().publish("scene_done", {"scene_id": "x"})
 
 
 def test_publish_in_loop_and_from_other_thread():
+    """ループの中からも別のスレッドからも、イベントが画面のキューに届く。"""
+
     async def main():
         broker = EventBroker()
         broker.bind_loop(asyncio.get_running_loop())
@@ -48,6 +53,8 @@ def test_publish_in_loop_and_from_other_thread():
 
 
 def test_full_queue_drops_event():
+    """キューがいっぱいの画面には、新しいイベントを入れずに捨てる。"""
+
     async def main():
         broker = EventBroker(queue_size=1)
         broker.bind_loop(asyncio.get_running_loop())
@@ -60,6 +67,7 @@ def test_full_queue_drops_event():
 
 
 def test_publish_after_loop_closed():
+    """ループが閉じた後(サーバの停止後)の publish でも例外にならない。"""
     loop = asyncio.new_event_loop()
     broker = EventBroker()
     broker.bind_loop(loop)
@@ -68,6 +76,8 @@ def test_publish_after_loop_closed():
 
 
 def test_event_stream_sends_events_pings_and_unsubscribes():
+    """SSE のストリームが、接続・イベント・ping を順に送り、切断されたら購読をやめる。"""
+
     async def main():
         broker = EventBroker()
         broker.bind_loop(asyncio.get_running_loop())

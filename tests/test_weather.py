@@ -21,13 +21,16 @@ FORECAST = {
 
 class FakeMonotonic:
     def __init__(self):
+        """経過時間の基準になる値を用意する。"""
         self.t = 1000.0
 
     def __call__(self):
+        """今の値を返す(time.monotonic の代わりに渡す)。"""
         return self.t
 
 
 def make_client(handler, monotonic=None, clock=None):
+    """外部に接続しない通信(MockTransport)を使う WeatherClient を作る。"""
     kwargs = {"transport": httpx.MockTransport(handler)}
     if monotonic:
         kwargs["monotonic"] = monotonic
@@ -37,6 +40,7 @@ def make_client(handler, monotonic=None, clock=None):
 
 
 def ok(request):
+    """正常な Open-Meteo のレスポンスを返す。"""
     return httpx.Response(200, json=FORECAST)
 
 
@@ -55,10 +59,12 @@ def ok(request):
     ],
 )
 def test_classify_weather_code(code, expected):
+    """WMO の天気コードが、決めた4区分とアイコン名になる(#20)。"""
     assert classify_weather_code(code) == expected
 
 
 def test_fetch_and_parse(clock):
+    """取得した天気が API-09 の形になり、緯度経度が Open-Meteo に渡る。"""
     requests = []
 
     def handler(request):
@@ -82,6 +88,7 @@ def test_fetch_and_parse(clock):
 
 
 def test_cache_for_10_minutes():
+    """10分以内は Open-Meteo を呼ばずにキャッシュを返し、10分経つと呼び直す。"""
     calls = []
     mono = FakeMonotonic()
 
@@ -104,6 +111,7 @@ def test_cache_for_10_minutes():
 
 
 def test_retry_once_then_success():
+    """1回目がタイムアウトしても、やり直しで取得できる。"""
     calls = []
 
     def handler(request):
@@ -118,6 +126,7 @@ def test_retry_once_then_success():
 
 
 def test_failure_without_cache_is_502():
+    """失敗し、キャッシュもないときは 502。Open-Meteo を2回(1回+やり直し)呼ぶ。"""
     calls = []
 
     def handler(request):
@@ -131,6 +140,7 @@ def test_failure_without_cache_is_502():
 
 
 def test_failure_returns_last_value_with_its_update_time(clock):
+    """失敗したときは、最後に取れた値を、そのときの更新時刻のまま返す。"""
     mono = FakeMonotonic()
     state = {"fail": False}
 
@@ -155,6 +165,8 @@ def test_failure_returns_last_value_with_its_update_time(clock):
 
 
 def test_broken_body_is_treated_as_failure():
+    """レスポンスの形がおかしいときも、取得の失敗として扱う。"""
+
     def handler(request):
         return httpx.Response(200, json={"current": {}})
 

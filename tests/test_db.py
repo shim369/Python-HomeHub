@@ -27,18 +27,20 @@ TABLES = {
 
 @pytest.fixture
 def session(db_url):
+    """マイグレーション済みの一時 DB のセッションを返す。"""
     factory = make_session_factory(make_engine(db_url))
     with factory() as s:
         yield s
 
 
 def test_migration_creates_nine_tables(db_url):
+    """マイグレーションで 6.1 の9テーブルができる。"""
     names = set(inspect(make_engine(db_url)).get_table_names()) - {"alembic_version"}
     assert names == TABLES
 
 
 def test_table_and_column_names_are_upper_and_within_30_chars():
-    # 6.3
+    """テーブル名・列名が大文字で30文字以内(6.3)。"""
     for table in models.Base.metadata.tables.values():
         assert table.name.isupper() and len(table.name) <= 30
         for col in table.columns:
@@ -46,11 +48,13 @@ def test_table_and_column_names_are_upper_and_within_30_chars():
 
 
 def test_seed_rooms(session):
+    """初期データの部屋が並び順で3つある。"""
     rooms = session.scalars(select(models.Room).order_by(models.Room.sort_no)).all()
     assert [r.name for r in rooms] == ["リビング", "寝室", "書斎"]
 
 
 def test_seed_devices(session):
+    """初期データの家電5台がオンラインで、日時は +09:00 で読める。"""
     devices = session.scalars(select(models.Device).order_by(models.Device.sort_no)).all()
     assert [d.device_type for d in devices] == ["light", "aircon", "curtain", "doorbell", "pc"]
     assert all(d.online is True for d in devices)
@@ -60,18 +64,21 @@ def test_seed_devices(session):
 
 
 def test_seed_scenes_and_actions(session):
+    """初期データのシーン3つと、操作が実行順に並んでいる。"""
     scenes = session.scalars(select(models.Scene).order_by(models.Scene.sort_no)).all()
     assert [s.name for s in scenes] == ["おやすみ", "外出", "映画モード"]
     assert [a.seq_no for a in scenes[1].actions] == [1, 2, 3]
 
 
 def test_seed_apps_from_yaml(session):
+    """config/apps.yaml のアプリが APP_SHORTCUTS に登録されている。"""
     apps = session.scalars(select(models.AppShortcut).order_by(models.AppShortcut.sort_no)).all()
     assert [a.app_id for a in apps] == [row["APP_ID"] for row in seed_data.load_apps()]
     assert all(a.device_id == "pc-study" for a in apps)
 
 
 def test_seed_settings_single_row(session):
+    """SETTINGS は1行だけで、初期値が入っている。"""
     rows = session.scalars(select(models.Setting)).all()
     assert len(rows) == 1
     assert rows[0].font_size == "standard"
@@ -79,6 +86,7 @@ def test_seed_settings_single_row(session):
 
 
 def test_load_apps_reads_given_yaml(tmp_path):
+    """load_apps が YAML を APP_SHORTCUTS の行の形に変える。"""
     path = tmp_path / "apps.yaml"
     path.write_text(
         "device_id: pc-x\napps:\n  - {id: a, name: A, app_name: AppA}\n", encoding="utf-8"
@@ -89,6 +97,7 @@ def test_load_apps_reads_given_yaml(tmp_path):
 
 
 def test_identity_columns_autoincrement(session):
+    """IDENTITY の列(LOG_ID)が 1, 2 と自動で採番される。"""
     now = datetime.now(APP_TZ)
     for _ in range(2):
         session.add(
@@ -102,6 +111,7 @@ def test_identity_columns_autoincrement(session):
 
 
 def test_session_scope_yields_session(db_url):
+    """session_scope が使えるセッションを返す。"""
     factory = make_session_factory(make_engine(db_url))
     gen = session_scope(factory)
     s = next(gen)
@@ -111,6 +121,7 @@ def test_session_scope_yields_session(db_url):
 
 class TestTypes:
     def test_flag_round_trip(self):
+        """Flag が True / False と 1 / 0 を相互に変える。"""
         t = Flag()
         d = sqlite.dialect()
         assert t.process_bind_param(True, d) == 1
@@ -120,6 +131,7 @@ class TestTypes:
         assert t.process_result_value(None, d) is None
 
     def test_json_text_round_trip(self):
+        """JsonText が dict と JSON の文字列を相互に変える(日本語はそのまま)。"""
         t = JsonText()
         d = sqlite.dialect()
         text = t.process_bind_param({"名前": "照明"}, d)
@@ -129,6 +141,7 @@ class TestTypes:
         assert t.process_result_value(None, d) is None
 
     def test_tz_datetime_sqlite_stores_utc_and_reads_jst(self):
+        """SQLite には UTC でタイムゾーンなしで保存し、読むと +09:00 に戻る。"""
         t = TZDateTime()
         d = sqlite.dialect()
         jst = datetime(2026, 11, 18, 9, 0, tzinfo=APP_TZ)
@@ -139,6 +152,7 @@ class TestTypes:
         assert loaded == jst and loaded.isoformat().endswith("+09:00")
 
     def test_tz_datetime_oracle_keeps_timezone(self):
+        """Oracle にはタイムゾーン付きで渡し、読むと +09:00 になる。"""
         t = TZDateTime()
         d = oracle.dialect()
         stored = t.process_bind_param(datetime(2026, 11, 18, 9, 0, tzinfo=APP_TZ), d)
@@ -146,16 +160,18 @@ class TestTypes:
         assert t.process_result_value(stored, d).isoformat() == "2026-11-18T09:00:00+09:00"
 
     def test_tz_datetime_rejects_naive(self):
+        """タイムゾーンのない日時は保存できない。"""
         with pytest.raises(ValueError):
             TZDateTime().process_bind_param(datetime(2026, 1, 1), sqlite.dialect())
 
     def test_tz_datetime_none(self):
+        """None はそのまま None になる。"""
         assert TZDateTime().process_bind_param(None, sqlite.dialect()) is None
         assert TZDateTime().process_result_value(None, sqlite.dialect()) is None
 
 
 def test_oracle_ddl_types():
-    # 6.2・6.3 の型で作られるか(Oracle に接続せず DDL の文字列で確認する)
+    """Oracle 用の DDL が 6.2・6.3 の型になる(Oracle には接続しない)。"""
     ddl = str(CreateTable(models.Device.__table__).compile(dialect=oracle.dialect()))
     assert '"DEVICE_ID" VARCHAR2(32 CHAR)' in ddl
     assert '"NAME" VARCHAR2(100 CHAR)' in ddl

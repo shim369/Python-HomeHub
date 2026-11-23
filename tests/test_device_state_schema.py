@@ -22,6 +22,7 @@ from app.schemas.device_state import validate_state_change
     ],
 )
 def test_valid(device_type, payload):
+    """範囲内の正しい変更は、送った項目だけがそのまま返る。"""
     assert validate_state_change(device_type, payload) == payload
 
 
@@ -52,6 +53,7 @@ def test_valid(device_type, payload):
     ],
 )
 def test_invalid(device_type, payload):
+    """範囲外・刻み違い・型違い・読み取りのみ・未定義・null・空の変更は 400(SEC-08)。"""
     with pytest.raises(AppError) as e:
         validate_state_change(device_type, payload)
     assert e.value.status == 400

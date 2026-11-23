@@ -8,11 +8,13 @@ from app.main import create_app
 
 
 def make_client(mode: str = "local") -> TestClient:
+    """指定した APP_MODE のアプリにつながるクライアントを返す。"""
     return TestClient(create_app(Settings(app_mode=mode)), raise_server_exceptions=False)
 
 
 def test_shared_files_are_served(tmp_path, monkeypatch):
-    # 2.3 web/shared/js(Issue #43)。リポジトリに試験用のファイルを置かないよう、配信元を差し替える
+    """web/shared/ のファイルが /shared/ で JavaScript として配信される(#43)。"""
+    # リポジトリに試験用のファイルを置かないよう、配信元を一時ディレクトリに差し替える
     for name in ("tv", "remote", "shared/js"):
         (tmp_path / name).mkdir(parents=True)
     (tmp_path / "shared/js/api.js").write_text("export const x = 1;\n", encoding="utf-8")
@@ -26,23 +28,27 @@ def test_shared_files_are_served(tmp_path, monkeypatch):
 
 
 def test_shared_directory_exists_in_repository():
-    # 空のディレクトリは Git に残らない。無いと起動時に StaticFiles がエラーになる
+    """web/shared/js がリポジトリにある(ないと起動時にエラーになる)。"""
+    # 空のディレクトリは Git に残らないため、web/shared/js/.gitkeep を置いている
     assert (app.main.WEB_DIR / "shared" / "js").is_dir()
 
 
 def test_missing_shared_file_returns_common_error_format():
+    """/shared/ にないファイルは共通形式の 404 になる。"""
     res = make_client().get("/shared/js/no-such-file.js")
     assert res.status_code == 404
     assert res.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_health():
+    """API-13 {"status": "ok"} が返る。"""
     res = make_client().get("/api/v1/health")
     assert res.status_code == 200
     assert res.json() == {"status": "ok"}
 
 
 def test_tv_and_remote_pages_are_served():
+    """/tv/ と /remote/ で「準備中」の仮ページが返る。"""
     client = make_client()
     for path in ("/tv/", "/remote/"):
         res = client.get(path)
@@ -51,17 +57,19 @@ def test_tv_and_remote_pages_are_served():
 
 
 def test_docs_available_in_local_mode():
+    """local モードでは /docs(OpenAPI)が開ける。"""
     assert make_client("local").get("/docs").status_code == 200
 
 
 def test_docs_not_registered_in_demo_mode():
-    # SEC-10
+    """demo モードでは /docs と /openapi.json が 404(SEC-10)。"""
     client = make_client("demo")
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
 
 
 def test_unknown_path_returns_common_error_format():
+    """存在しない URL は 5.3 の共通形式の 404 になる。"""
     res = make_client().get("/api/v1/no-such-path")
     assert res.status_code == 404
     assert res.json()["error"]["code"] == "NOT_FOUND"
@@ -69,12 +77,14 @@ def test_unknown_path_returns_common_error_format():
 
 
 def test_method_not_allowed_uses_common_format():
+    """メソッド違いは 405 で、code は VALIDATION_ERROR(#10)。"""
     res = make_client().post("/api/v1/health")
     assert res.status_code == 405
     assert res.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 def test_unexpected_exception_returns_500_without_stack():
+    """想定外の例外は 500 INTERNAL_ERROR で、例外の中身をレスポンスに出さない(SEC-16)。"""
     app = create_app(Settings())
 
     @app.get("/api/v1/_boom")
@@ -89,5 +99,6 @@ def test_unexpected_exception_returns_500_without_stack():
 
 
 def test_settings_is_demo():
+    """APP_MODE が demo のときだけ is_demo が True になる。"""
     assert Settings(app_mode="demo").is_demo is True
     assert Settings(app_mode="local").is_demo is False
