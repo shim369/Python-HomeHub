@@ -1,0 +1,14 @@
+{
+  "name": "python-homehub-web",
+  "private": true,
+  "description": "TV・スマホ画面の単体テスト(設計書 9.1)。画面はビルドしないため、ここにあるのはテスト用の道具だけ",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "jsdom": "^31.0.1",
+    "vitest": "^5.1.1"
+  }
+}
