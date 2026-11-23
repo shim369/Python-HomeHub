@@ -19,6 +19,7 @@ class DeviceOut(BaseModel):
 
     @model_serializer(mode="wrap")
     def _drop_capabilities_if_none(self, handler):
+        """capabilities が None のとき(PC 以外)は、レスポンスから項目ごと消す。"""
         data = handler(self)
         if data.get("capabilities") is None:
             data.pop("capabilities", None)

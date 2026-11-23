@@ -21,6 +21,7 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    """DB に接続せず、実行する SQL を出力する(alembic upgrade --sql)。"""
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
         target_metadata=target_metadata,
@@ -33,6 +34,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    """DB に接続して、マイグレーションを実行する。"""
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

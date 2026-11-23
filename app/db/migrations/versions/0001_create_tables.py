@@ -25,6 +25,7 @@ JSON_CHECKS = [
 
 
 def upgrade() -> None:
+    """9テーブルを作成する。Oracle のときは JSON の列に IS JSON 制約も付ける。"""
     op.create_table(
         "ROOMS",
         sa.Column("ROOM_ID", sa.String(32), nullable=False),
@@ -130,6 +131,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """9テーブルを、外部キーの参照先が後になる順に削除する。"""
     for table in (
         "SETTINGS",
         "PAIRED_CLIENTS",

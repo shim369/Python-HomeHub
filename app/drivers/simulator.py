@@ -20,6 +20,7 @@ class LightSimulator(DeviceDriver):
     device_type = "light"
 
     def apply(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """電源・明るさを、送られた値に変える。"""
         return self._update(changes)
 
 
@@ -32,16 +33,22 @@ class AirconSimulator(DeviceDriver):
     device_type = "aircon"
 
     def __init__(self, device_id: str, state: dict[str, Any]):
+        """室温を最後に動かした時刻(30秒ごとの判定に使う)を用意する。"""
         super().__init__(device_id, state)
         self._last_step_at: datetime | None = None
 
     def apply(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """電源・モード・設定温度を変える。室温は読み取りのみなので 400 にする。"""
         # current_temp は読み取りのみ。入力検査で弾いているが、念のためここでも受け付けない
         if "current_temp" in changes:
             raise validation_error("current_temp is read-only")
         return self._update(changes)
 
     def tick(self, now: datetime) -> dict[str, Any]:
+        """30秒ごとに室温を0.5℃動かす。
+
+        運転中は設定温度に向けて、停止中は室温の初期値に向けて近づける。
+        """
         if self._last_step_at is None:
             self._last_step_at = now
             return {}
@@ -66,11 +73,15 @@ class CurtainSimulator(DeviceDriver):
     device_type = "curtain"
 
     def __init__(self, device_id: str, state: dict[str, Any]):
-        # 再起動前に動作中だった場合は、その位置で止まったものとして扱う
+        """動作中のまま再起動した場合は、その位置で止まったものとして始める。"""
         super().__init__(device_id, {**state, "moving": False})
         self._target: int = self._state["position"]
 
     def apply(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """目標の開き具合を受け取り、動き始める(moving=true)。
+
+        動いている最中は 409 DEVICE_BUSY。今と同じ位置なら何もしない。
+        """
         if self._state["moving"]:
             raise device_busy(f"device {self.device_id} is moving")
         target = changes["position"]
@@ -80,6 +91,7 @@ class CurtainSimulator(DeviceDriver):
         return self._update({"moving": True})
 
     def tick(self, now: datetime) -> dict[str, Any]:
+        """動いている間、1秒ごとに10%ずつ目標に近づけ、着いたら止める。"""
         if not self._state["moving"]:
             return {}
         position = self._state["position"]
@@ -105,11 +117,13 @@ class DoorbellSimulator(DeviceDriver):
         state: dict[str, Any],
         ring_interval: timedelta | None = None,
     ):
+        """自動で鳴らす間隔を受け取る。None なら自動では鳴らさない。"""
         super().__init__(device_id, state)
         self._ring_interval = ring_interval
         self._next_ring_at: datetime | None = None
 
     def apply(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """ドアホンは操作できないので、常に 400 にする。"""
         raise validation_error("doorbell has no writable fields")
 
     def ring(self, now: datetime) -> dict[str, Any]:
@@ -117,6 +131,7 @@ class DoorbellSimulator(DeviceDriver):
         return self._update({"last_ring_at": now.isoformat()})
 
     def tick(self, now: datetime) -> dict[str, Any]:
+        """間隔が決まっていれば、その間隔ごとにドアホンを鳴らす。"""
         if self._ring_interval is None:
             return {}
         if self._next_ring_at is None:

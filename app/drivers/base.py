@@ -20,6 +20,7 @@ class DeviceDriver(ABC):
     device_type: ClassVar[str]
 
     def __init__(self, device_id: str, state: dict[str, Any]):
+        """家電の ID と、DB から読んだ現在の状態を受け取る。"""
         self.device_id = device_id
         self._state: dict[str, Any] = dict(state)
 

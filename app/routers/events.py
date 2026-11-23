@@ -19,6 +19,7 @@ router = APIRouter(tags=["events"])
     responses={200: {"content": {"text/event-stream": {}}}},
 )
 async def events(request: Request, broker: EventBroker = Depends(get_broker)):
+    """API-12 状態変化・通知を SSE(text/event-stream)で送り続ける。"""
     return StreamingResponse(
         event_stream(broker, request.is_disconnected),
         media_type="text/event-stream",

@@ -17,6 +17,7 @@ router = APIRouter(tags=["scenes"])
 
 @router.get("/scenes", response_model=list[SceneOut], summary="API-05 シーンの一覧")
 def list_scenes(session: Session = Depends(get_session)) -> list[SceneOut]:
+    """API-05 シーンの一覧を、含まれる操作と一緒に返す。"""
     scenes = session.scalars(select(Scene).order_by(Scene.sort_no)).all()
     return [
         SceneOut(
@@ -40,5 +41,6 @@ def run(
     service: DeviceService = Depends(get_device_service),
     broker: EventBroker = Depends(get_broker),
 ) -> SceneRunOut:
+    """API-06 シーンを実行し、実行した操作の数を返す。"""
     count = run_scene(session, service, broker, scene_id)
     return SceneRunOut(scene_id=scene_id, executed_actions=count)

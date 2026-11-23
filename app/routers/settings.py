@@ -14,6 +14,7 @@ SETTING_ROW_ID = 1
 
 
 def _to_out(row: Setting) -> DisplaySettings:
+    """SETTINGS の行を、API で返す形に変える。"""
     return DisplaySettings(
         font_size=row.font_size, high_contrast=row.high_contrast, reduce_motion=row.reduce_motion
     )
@@ -21,11 +22,13 @@ def _to_out(row: Setting) -> DisplaySettings:
 
 @router.get("/settings", response_model=DisplaySettings, summary="API-11 表示設定の取得")
 def get_settings(session: Session = Depends(get_session)) -> DisplaySettings:
+    """API-11 表示設定(文字サイズ・ハイコントラスト・動きを減らす)を返す。"""
     return _to_out(session.get_one(Setting, SETTING_ROW_ID))
 
 
 @router.put("/settings", response_model=DisplaySettings, summary="API-11 表示設定の変更")
 def put_settings(body: DisplaySettings, session: Session = Depends(get_session)) -> DisplaySettings:
+    """API-11 表示設定をまるごと置き換え、更新後の設定を返す。"""
     row = session.get_one(Setting, SETTING_ROW_ID)
     row.font_size = body.font_size
     row.high_contrast = body.high_contrast

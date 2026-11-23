@@ -61,6 +61,7 @@ settings = sa.table(
 
 
 def upgrade() -> None:
+    """部屋・家電・シーン・表示設定と、config/apps.yaml のアプリを登録する。"""
     now = datetime.now(APP_TZ)
     op.bulk_insert(rooms, seed_data.ROOMS)
     op.bulk_insert(
@@ -94,5 +95,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """upgrade で登録した初期データを削除する。"""
     for table in ("SETTINGS", "APP_SHORTCUTS", "SCENE_ACTIONS", "SCENES", "DEVICES", "ROOMS"):
         op.execute(sa.text(f'DELETE FROM "{table}"'))

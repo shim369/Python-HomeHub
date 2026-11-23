@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 
 def make_engine(database_url: str) -> Engine:
+    """DB の接続先からエンジンを作る。SQLite は複数のスレッドから使えるようにする。"""
     connect_args = {}
     if database_url.startswith("sqlite"):
         # API(スレッドプール)とシミュレータの両方から使うため
@@ -15,6 +16,7 @@ def make_engine(database_url: str) -> Engine:
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
+    """セッションを作る関数を返す。commit 後も読み込んだ値をそのまま使える設定にする。"""
     return sessionmaker(bind=engine, expire_on_commit=False)
 
 

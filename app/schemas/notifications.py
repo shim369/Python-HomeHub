@@ -26,6 +26,7 @@ class NotificationPatch(BaseModel):
     @field_validator("read")
     @classmethod
     def _only_true(cls, value: bool) -> bool:
+        """read に true 以外が来たら入力エラーにする(未読には戻せない)。"""
         if value is not True:
             raise ValueError("only true is allowed")
         return value

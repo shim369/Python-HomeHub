@@ -26,9 +26,11 @@ class Settings(BaseSettings):
 
     @property
     def is_demo(self) -> bool:
+        """demo モード(公開環境用)かどうかを返す。"""
         return self.app_mode == "demo"
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """環境変数・.env から設定を読む。2回目以降は同じものを返す。"""
     return Settings()

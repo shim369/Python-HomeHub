@@ -18,6 +18,7 @@ router = APIRouter(tags=["notifications"])
 def list_notifications(
     unread: bool = False, session: Session = Depends(get_session)
 ) -> list[NotificationOut]:
+    """API-07 通知の一覧を新しい順に返す。unread=true なら未読だけ。"""
     # SC-04 に合わせて新しい順。unread=true なら未読だけ(Issue #16 で確定)
     query = select(Notification).order_by(
         Notification.created_at.desc(), Notification.notification_id.desc()
@@ -36,6 +37,7 @@ def list_notifications(
 def mark_read(
     notification_id: int, body: NotificationPatch, session: Session = Depends(get_session)
 ) -> NotificationOut:
+    """API-08 通知を既読にし、更新後の通知を返す。"""
     n = session.get(Notification, notification_id)
     if n is None:
         raise not_found(f"notification {notification_id} not found")

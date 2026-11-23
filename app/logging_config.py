@@ -17,6 +17,7 @@ _EXTRA_KEYS = ("method", "path", "status", "duration_ms", "error_code")
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
+        """ログ1件を、時刻・レベル・メッセージなどを含む1行の JSON にする。"""
         data = {
             "time": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname,
@@ -32,6 +33,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def setup_logging() -> None:
+    """app のログを標準出力に JSON で出すようにする。2回呼んでも重複しない。"""
     root = logging.getLogger("app")
     if any(isinstance(h.formatter, JsonFormatter) for h in root.handlers):
         return
@@ -46,8 +48,11 @@ access_logger = logging.getLogger("app.access")
 
 
 def register_access_log(app: FastAPI) -> None:
+    """API へのアクセスを1件ずつログに出すミドルウェアを登録する。"""
+
     @app.middleware("http")
     async def access_log(request: Request, call_next):
+        """メソッド・パス・ステータス・処理時間(ms)をログに出す。"""
         start = time.perf_counter()
         response = await call_next(request)
         access_logger.info(

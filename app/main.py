@@ -43,6 +43,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        """サーバの起動時と終了時の処理。
+
+        起動時に DB から家電を読み込み、シミュレータの1秒ごとの更新を始める。終了時に止める。
+        """
         broker.bind_loop(asyncio.get_running_loop())
         app.state.device_service = DeviceService.load(session_factory, broker, settings.app_mode)
         async with running_simulator(app.state.device_service, enabled=run_simulator):

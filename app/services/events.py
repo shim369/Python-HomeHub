@@ -18,6 +18,7 @@ EventName = Literal["device_state", "notification", "scene_done"]
 
 
 def _json_default(value: Any) -> str:
+    """JSON にできない値のうち、日時を ISO 8601 の文字列にする。"""
     if isinstance(value, datetime):
         return value.isoformat()
     raise TypeError(f"not JSON serializable: {type(value).__name__}")
@@ -36,29 +37,38 @@ class EventBroker:
     """
 
     def __init__(self, queue_size: int = 100):
+        """画面ごとのキューの最大の長さを受け取る。"""
         self._queue_size = queue_size
         self._subscribers: set[asyncio.Queue[str]] = set()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._lock = threading.Lock()
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+        """イベントを届ける asyncio のイベントループを覚える(起動時に呼ぶ)。"""
         self._loop = loop
 
     @property
     def subscriber_count(self) -> int:
+        """SSE で接続中の画面の数を返す。"""
         return len(self._subscribers)
 
     def subscribe(self) -> asyncio.Queue[str]:
+        """画面1つ分のキューを作って登録し、返す。"""
         queue: asyncio.Queue[str] = asyncio.Queue(maxsize=self._queue_size)
         with self._lock:
             self._subscribers.add(queue)
         return queue
 
     def unsubscribe(self, queue: asyncio.Queue[str]) -> None:
+        """画面の接続が切れたときに、キューの登録を外す。"""
         with self._lock:
             self._subscribers.discard(queue)
 
     def publish(self, event: EventName, data: dict[str, Any]) -> None:
+        """イベントを、接続中のすべての画面に届ける。
+
+        API のスレッドやシミュレータなど、イベントループの外からも呼べる。
+        """
         message = format_sse(event, data)
         loop = self._loop
         if loop is None:
@@ -77,6 +87,7 @@ class EventBroker:
             logger.info("event loop is closed; event dropped")
 
     def _deliver(self, message: str) -> None:
+        """全画面のキューにイベントを入れる。いっぱいのキューには入れずに捨てる。"""
         with self._lock:
             subscribers = list(self._subscribers)
         for queue in subscribers:

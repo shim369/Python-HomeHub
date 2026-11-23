@@ -75,6 +75,7 @@ class DeviceService:
         drivers: dict[str, DeviceDriver],
         clock: Callable[[], datetime] = now_jst,
     ):
+        """DB のセッション、イベントの配信先、家電ごとのドライバ、時計を受け取る。"""
         self._session_factory = session_factory
         self._broker = broker
         self._drivers = drivers
@@ -97,12 +98,14 @@ class DeviceService:
         return cls(session_factory, broker, drivers, clock)
 
     def get_driver(self, device_id: str) -> DeviceDriver:
+        """家電のドライバを返す。なければ 404 NOT_FOUND。"""
         try:
             return self._drivers[device_id]
         except KeyError:
             raise not_found(f"device {device_id} not found") from None
 
     def capabilities(self, device_id: str) -> list[str]:
+        """家電で使える操作の一覧を返す。家電がなければ空。"""
         driver = self._drivers.get(device_id)
         return driver.capabilities() if driver else []
 
@@ -148,6 +151,10 @@ class DeviceService:
                     self._save(session, device, diff, "simulator")
 
     def _save(self, session: Session, device: Device, diff: dict[str, Any], source: str) -> None:
+        """ドライバの状態を DB に保存し、履歴を残して、SSE で画面に知らせる。
+
+        CPU・メモリの変化は履歴に残さない。ドアホンが鳴ったときは alert の通知も作る。
+        """
         now = self._clock()
         device.state = self._drivers[device.device_id].state
         device.updated_at = now

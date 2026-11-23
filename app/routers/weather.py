@@ -17,4 +17,5 @@ router = APIRouter(tags=["weather"])
     summary="API-09 現在の天気(10分キャッシュ)",
 )
 async def get_weather(client: WeatherClient = Depends(get_weather_client)) -> WeatherOut:
+    """API-09 現在の天気を返す(10分キャッシュ)。"""
     return WeatherOut(**await client.get_current())

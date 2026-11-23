@@ -33,6 +33,7 @@ _CLEAR_CODES = {0, 1}
 
 
 def classify_weather_code(code: int) -> tuple[str, str]:
+    """WMO の天気コードを「晴れ・曇り・雨・雪」の4区分とアイコン名に変換する(7.4)。"""
     if code in _CLEAR_CODES:
         return "晴れ", "sunny"
     if code in _SNOW_CODES:
@@ -44,6 +45,7 @@ def classify_weather_code(code: int) -> tuple[str, str]:
 
 
 def parse_forecast(body: dict[str, Any], fetched_at: datetime) -> dict[str, Any]:
+    """Open-Meteo のレスポンスから、API-09 で返す天気の dict を作る。"""
     current = body["current"]
     daily = body["daily"]
     code = int(current["weather_code"])
@@ -69,6 +71,7 @@ class WeatherClient:
         monotonic: Callable[[], float] = time.monotonic,
         clock: Callable[[], datetime] = now_jst,
     ):
+        """地点(緯度・経度)と、テストで差し替えるための通信・時計を受け取る。"""
         self._params = {
             "latitude": latitude,
             "longitude": longitude,
@@ -85,6 +88,10 @@ class WeatherClient:
         self._lock = asyncio.Lock()
 
     async def get_current(self) -> dict[str, Any]:
+        """現在の天気を返す。10分以内に取得した値があればそれを返す。
+
+        取得に失敗したときは最後に取れた値を返し、それもなければ 502 EXTERNAL_API_ERROR。
+        """
         async with self._lock:
             if self._cache is not None and self._is_cache_fresh():
                 return self._cache
@@ -100,9 +107,11 @@ class WeatherClient:
             return data
 
     def _is_cache_fresh(self) -> bool:
+        """キャッシュが10分以内に取得したものかを返す。"""
         return self._cached_at is not None and self._monotonic() - self._cached_at < CACHE_TTL_SEC
 
     async def _fetch(self) -> dict[str, Any]:
+        """Open-Meteo を呼ぶ。タイムアウト3秒で、失敗したら1回だけやり直す。"""
         last_error: Exception | None = None
         async with httpx.AsyncClient(timeout=TIMEOUT_SEC, transport=self._transport) as client:
             for _ in range(1 + RETRIES):

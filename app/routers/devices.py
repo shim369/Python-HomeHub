@@ -19,6 +19,7 @@ ERRORS = {404: {"model": ErrorOut}}
 
 
 def to_device_out(device: Device, service: DeviceService) -> DeviceOut:
+    """DB の家電を、API で返す形(DeviceOut)に変える。PC のときだけ capabilities を付ける。"""
     return DeviceOut(
         id=device.device_id,
         name=device.name,
@@ -32,6 +33,7 @@ def to_device_out(device: Device, service: DeviceService) -> DeviceOut:
 
 
 def get_device_or_404(session: Session, device_id: str) -> Device:
+    """家電を DB から取り出す。なければ 404 NOT_FOUND。"""
     device = session.get(Device, device_id)
     if device is None:
         raise not_found(f"device {device_id} not found")
@@ -48,6 +50,7 @@ def list_devices(
     session: Session = Depends(get_session),
     service: DeviceService = Depends(get_device_service),
 ) -> list[DeviceOut]:
+    """API-02 家電の一覧と現在の状態を返す。room_id を指定するとその部屋だけ。"""
     query = select(Device).order_by(Device.sort_no)
     if room_id is not None:
         # 存在しない部屋IDは空の一覧を返す(Issue #13 で確定)
@@ -66,6 +69,7 @@ def get_device(
     session: Session = Depends(get_session),
     service: DeviceService = Depends(get_device_service),
 ) -> DeviceOut:
+    """API-03 家電1台の詳細と現在の状態を返す。"""
     return to_device_out(get_device_or_404(session, device_id), service)
 
 
@@ -80,6 +84,7 @@ def update_device_state(
     changes: dict[str, Any] = Body(...),
     service: DeviceService = Depends(get_device_service),
 ) -> DeviceOut:
+    """API-04 家電の状態を変更する。変える項目だけを受け取り、変更後の家電全体を返す。"""
     device = service.apply_changes(device_id, changes, source="user")
     return to_device_out(device, service)
 
@@ -91,6 +96,7 @@ def update_device_state(
     summary="API-14 起動を許可したアプリの一覧(PCのみ)",
 )
 def list_apps(device_id: str, session: Session = Depends(get_session)) -> list[AppOut]:
+    """API-14 PC で起動を許可したアプリの一覧を返す。PC 以外は 404。"""
     device = get_device_or_404(session, device_id)
     if device.device_type != "pc":
         # PC 以外は 404(Issue #15 で確定)

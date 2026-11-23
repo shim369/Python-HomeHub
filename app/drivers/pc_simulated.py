@@ -28,21 +28,25 @@ class PcSimulatedDriver(DeviceDriver):
     device_type = "pc"
 
     def __init__(self, device_id: str, state: dict[str, Any], rng: random.Random | None = None):
+        """乱数(テストで固定するため差し替えられる)とコマンドの記録を用意する。"""
         super().__init__(device_id, state)
         self._rng = rng or random.Random()
         self._last_metrics_at: datetime | None = None
         self.executed_commands: list[tuple[str, dict[str, Any]]] = []
 
     def capabilities(self) -> list[str]:
+        """使える操作の一覧を返す。シミュレーションではすべて使える。"""
         return list(CAPABILITIES)
 
     def apply(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """音量・ミュートを変える。CPU・メモリは読み取りのみなので 400 にする。"""
         # cpu_percent・memory_percent は読み取りのみ(7.1)
         if {"cpu_percent", "memory_percent"} & changes.keys():
             raise validation_error("cpu_percent and memory_percent are read-only")
         return self._update(changes)
 
     def tick(self, now: datetime) -> dict[str, Any]:
+        """2秒ごとに、CPU・メモリの使用率を決めた範囲の中でゆらがせる。"""
         if self._last_metrics_at is not None and now - self._last_metrics_at < METRICS_INTERVAL:
             return {}
         self._last_metrics_at = now
@@ -54,6 +58,7 @@ class PcSimulatedDriver(DeviceDriver):
         )
 
     def run_command(self, command: str, params: dict[str, Any]) -> None:
+        """コマンドを受け付けて記録するだけで、何もしない。未定義のコマンドは 400。"""
         if command not in COMMANDS:
             raise validation_error(f"unknown command: {command}")
         self.executed_commands.append((command, dict(params)))
