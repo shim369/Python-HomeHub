@@ -31,6 +31,7 @@ export function applySettings(doc, settings) {
  * @param {object} deps
  * @param {object} deps.api
  * @param {object} deps.dialog screens/dialog.js
+ * @param {object} deps.router
  * @param {object} [deps.timers] setInterval・clearInterval の代わり(テスト用)
  * @param {function(): number} [deps.now] 現在時刻(ms。テスト用)
  */
@@ -161,6 +162,9 @@ export function createSettingsScreen(doc, deps) {
 	}
 
 	var screen = createScreen(doc, root, {
+		onBackButton: function () {
+			deps.router.back();
+		},
 		columns: 2,
 		onClose: function () {
 			if (countdown) {

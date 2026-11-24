@@ -43,9 +43,9 @@ var router = createRouter(document, {
 var dialog = createDialog(document, router);
 var alertOverlay = createAlert(document, router);
 var deviceScreen = createDeviceScreen(document, { api: api, store: store, router: router });
-var scenesScreen = createScenesScreen(document, { store: store, runScene: runScene });
+var scenesScreen = createScenesScreen(document, { store: store, runScene: runScene, router: router });
 var notificationsScreen = createNotificationsScreen(document, { api: api, store: store, router: router });
-var settingsScreen = createSettingsScreen(document, { api: api, dialog: dialog });
+var settingsScreen = createSettingsScreen(document, { api: api, dialog: dialog, router: router });
 
 /** シーンを確認ダイアログ(SC-06)で確かめてから実行する(API-06) */
 function runScene(sceneId) {

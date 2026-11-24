@@ -368,6 +368,35 @@ describe("SC-02 家電操作", () => {
 		expect(focused(root)).toBe("電源OFF");
 	});
 
+	it("左上の「戻る」は ↑ で選べ、決定でも、クリックでも前の画面に戻る(Q-UI-12)", () => {
+		const { root } = open("ac-living");
+		expect(focused(root)).toBe("電源OFF"); // 初期フォーカスは「戻る」ではない
+		router.handleAction("down", false);
+		router.handleAction("up", false);
+		router.handleAction("up", false);
+		expect(focused(root)).toBe("戻る");
+		router.handleAction("enter", false);
+		expect(router.depth()).toBe(1);
+
+		open("light-living");
+		router.listen();
+		document.querySelector("#screen-device .back-button").click();
+		expect(router.depth()).toBe(1);
+	});
+
+	it("描き直しても「戻る」は1つだけで、選んでいれば選んだまま", () => {
+		const { root } = open("pc-study");
+		router.handleAction("up", false);
+		store.applyDeviceState({ id: "pc-study", state: { cpu_percent: 50 } });
+		expect(root.querySelectorAll(".back-button")).toHaveLength(1);
+		expect(focused(root)).toBe("戻る");
+	});
+
+	it("ドアホンは操作がないので「戻る」だけにフォーカスが当たる", () => {
+		const { root } = open("doorbell-living");
+		expect(focused(root)).toBe("戻る");
+	});
+
 	it("SSE で状態が変わったら描き直す", () => {
 		const { root } = open("pc-study");
 		store.applyDeviceState({ id: "pc-study", state: { cpu_percent: 99 } });
@@ -427,7 +456,7 @@ describe("SC-04 通知", () => {
 		expect(document.querySelectorAll("#screen-notifications .is-unread")).toHaveLength(1);
 	});
 
-	it("通知がなければ「戻る」ボタンを出す", async () => {
+	it("通知がなければ、初期フォーカスは「戻る」", async () => {
 		const api = { getNotifications: async () => [] };
 		router.push(createNotificationsScreen(document, { api, store, router }));
 		await flush();

@@ -265,9 +265,6 @@ export function createDeviceScreen(doc, deps) {
 		append(body, [
 			append(el(doc, "div", "doorbell-display"), [el(doc, "span", "control__label", "最後に鳴った日時"), el(doc, "span", "doorbell-display__value num", last)]),
 			append(el(doc, "div", "history-box"), [el(doc, "p", "control__label", "履歴"), list]),
-			actionButton(s, "close", "閉じる", "ホームに戻る", function () {
-				deps.router.back();
-			}),
 		]);
 	}
 
@@ -315,6 +312,9 @@ export function createDeviceScreen(doc, deps) {
 	var COLUMNS = { light: 1, aircon: 4, curtain: 3, doorbell: 1, pc: 1 };
 
 	var screen = createScreen(doc, root, {
+		onBackButton: function () {
+			deps.router.back();
+		},
 		columns: function () {
 			var d = device();
 			return d && d.online ? COLUMNS[d.type] || 1 : 1;

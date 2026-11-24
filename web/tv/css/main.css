@@ -1631,7 +1631,37 @@ svg {
 	z-index: 40;
 }
 
+/* ---------- 画面の左上の「戻る」ボタン(SC-02〜05。Q-UI-12) ---------- */
+.back-button {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex: none;
+	min-height: 72px;
+	padding: 0 30px 0 22px;
+	border-radius: var(--r-btn);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--line);
+	font-size: 24px;
+	font-weight: 700;
+	color: #e2dfd8;
+	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease;
+}
+
+.back-button__icon {
+	width: 28px;
+	height: 28px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
 /* ---------- SC-02〜08 のフォーカス(4.4。ホームと同じ見せ方) ---------- */
+.back-button.is-focused,
+.back-button:focus,
 .control.is-focused,
 .control:focus,
 .list-item.is-focused,
@@ -1650,6 +1680,7 @@ svg {
 		0 34px 80px rgba(0, 0, 0, 0.6);
 }
 
+.back-button.is-focused,
 .control.is-focused,
 .list-item.is-focused {
 	background: var(--surface-2);

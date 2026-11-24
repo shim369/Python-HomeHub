@@ -9,7 +9,10 @@
  */
 
 import { createFocusManager } from "../focus.js";
-import { showHint } from "../ui.js";
+import { append, button, el, icon, showHint } from "../ui.js";
+
+/** 画面の左上の「戻る」ボタンの data-key */
+export var BACK_KEY = "screen-back";
 
 /**
  * 画面を作る。
@@ -20,6 +23,8 @@ import { showHint } from "../ui.js";
  * @param {number|string|function(): (number|string)} [options.columns] 列の数。"row" なら横一列。既定は 1
  * @param {function(HTMLElement[]): number} [options.initialIndex] 初期フォーカスの位置(4.2 の1)
  * @param {function()} [options.onBack] 戻るキーをこの画面で処理する(ダイアログを閉じるなど)
+ * @param {function()} [options.onBackButton] これを渡すと、見出し(.screen__header)の左に「戻る」ボタンを出し、
+ *   決定・クリックでこれを呼ぶ(リモコンの戻るキーと同じ。docs/questions.md Q-UI-12)
  * @param {function()} [options.onClose] 閉じたとき(購読やタイマーを止める)
  * @param {function(): number} [options.now] focus.js に渡す現在時刻(テスト用)
  */
@@ -54,7 +59,11 @@ export function createScreen(doc, root, options) {
 						return Number(el.getAttribute("data-span")) || 1;
 					},
 					entry: function (fromGroup, list) {
-						return options.initialIndex ? options.initialIndex(list) : 0;
+						// 「戻る」ボタンは初期フォーカスにしない(初期フォーカスは 3.1 のとおり、その次の要素から数える)
+						var hasBack = list.length > 1 && list[0].getAttribute("data-key") === BACK_KEY;
+						var rest = hasBack ? list.slice(1) : list;
+						var i = options.initialIndex ? options.initialIndex(rest) : 0;
+						return hasBack ? i + 1 : i;
 					},
 					onEnter: function (el) {
 						var h = handlerOf(el);
@@ -77,6 +86,21 @@ export function createScreen(doc, root, options) {
 		},
 	);
 
+	/** 見出しの左に「戻る」ボタンを置く。一番上の行にまるごと置くので、どこからでも ↑ で届く */
+	function addBackButton() {
+		var header = root.querySelector(".screen__header");
+		if (!options.onBackButton || !header) {
+			return;
+		}
+		var b = button(doc, "back-button", null, "ひとつ前の画面に戻る");
+		b.setAttribute("data-key", BACK_KEY);
+		b.setAttribute("data-span", String(typeof columns() === "number" ? columns() : 1));
+		b.setAttribute("aria-label", "戻る");
+		append(b, [icon(doc, "back", "back-button__icon"), el(doc, "span", null, "戻る")]);
+		header.insertBefore(b, header.firstChild);
+		screen.on(b, { enter: options.onBackButton });
+	}
+
 	var screen = {
 		root: root,
 
@@ -92,6 +116,7 @@ export function createScreen(doc, root, options) {
 			handlers.clear();
 			root.hidden = false;
 			options.render(screen, params);
+			addBackButton();
 			manager.start();
 		},
 
@@ -116,6 +141,7 @@ export function createScreen(doc, root, options) {
 			var key = cur ? cur.element.getAttribute("data-key") : null;
 			handlers.clear();
 			options.render(screen, params);
+			addBackButton();
 			var same = key
 				? items().filter(function (el) {
 						return el.getAttribute("data-key") === key;
@@ -126,6 +152,14 @@ export function createScreen(doc, root, options) {
 			} else {
 				manager.refocus();
 			}
+		},
+
+		/** 中身を描き直し、初期フォーカス(4.2 の1)を当て直す。読み込みが終わったときに使う */
+		reset: function (params) {
+			handlers.clear();
+			options.render(screen, params);
+			addBackButton();
+			manager.start();
 		},
 
 		handleAction: function (action, isRepeat) {

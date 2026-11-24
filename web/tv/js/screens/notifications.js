@@ -37,6 +37,9 @@ export function createNotificationsScreen(doc, deps) {
 	}
 
 	var screen = createScreen(doc, root, {
+		onBackButton: function () {
+			deps.router.back();
+		},
 		initialIndex: function (list) {
 			var first = list.filter(function (b) {
 				return b.classList.contains("is-unread");
@@ -52,7 +55,7 @@ export function createNotificationsScreen(doc, deps) {
 				deps.api.getNotifications(false).then(
 					function (list) {
 						items = list;
-						screen.rerender();
+						screen.reset(); // 読み込み中は「戻る」しかないので、読み込んだら先頭の未読に当て直す
 					},
 					function (err) {
 						toastError(doc, err);
@@ -83,15 +86,6 @@ export function createNotificationsScreen(doc, deps) {
 			});
 			if (!items.length) {
 				list.appendChild(el(doc, "p", "list-empty", "通知はありません"));
-				var back = button(doc, "control control--button", "戻る", "ホームに戻る");
-				back.setAttribute("data-key", "back");
-				list.appendChild(
-					s.on(back, {
-						enter: function () {
-							deps.router.back();
-						},
-					}),
-				);
 			}
 			append(root, [append(el(doc, "header", "screen__header"), [el(doc, "h1", "screen__title", "通知")]), list]);
 		},

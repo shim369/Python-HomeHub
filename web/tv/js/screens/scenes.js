@@ -24,10 +24,14 @@ export function sceneLines(scene, store) {
  * @param {object} deps
  * @param {object} deps.store
  * @param {function(string)} deps.runScene シーンを確認してから実行する(main.js)
+ * @param {object} deps.router
  */
 export function createScenesScreen(doc, deps) {
 	var root = doc.getElementById("screen-scenes");
 	return createScreen(doc, root, {
+		onBackButton: function () {
+			deps.router.back();
+		},
 		render: function (s) {
 			clear(root);
 			var list = el(doc, "div", "list");
