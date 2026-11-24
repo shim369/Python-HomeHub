@@ -33,8 +33,9 @@
 | web/remote/ | スマホ画面(SC-09 リモコン・SC-10 ペアリング)。manifest と icon でホーム画面に追加できる |
 | web/shared/js/ | TV とスマホで共通の API の呼び出し・状態・DOM の部品 |
 | config/apps.yaml | スマホから起動を許可するアプリ |
-| tests/ | pytest(サーバ)と Vitest(画面。tests/web/) |
-| docs/ | 設計書、仮で決めたことの一覧(questions.md)、コードを読む順番 |
+| tests/ | pytest(サーバ)、Vitest(画面。tests/web/)、Playwright(結合テスト tests/e2e/・システムテスト tests/system/) |
+| Dockerfile・docker-compose.yml・render.yaml | demo モードのコンテナ、demo + Oracle の動作確認、公開先(Render)の設定 |
+| docs/ | 設計書、仮で決めたことの一覧(questions.md)、コードを読む順番、テスト仕様書と報告(test/) |
 
 ## 動かす
 
@@ -80,11 +81,30 @@ uv run uvicorn app.main:app --reload      # 起動
 curl -X POST localhost:8000/api/v1/dev/doorbell/ring                       # ドアホンを鳴らす(TV に割り込み通知)
 curl -X PUT localhost:8000/api/v1/dev/devices/ac-living/online \
      -H 'Content-Type: application/json' -d '{"online": false}'           # 家電をオフラインにする
+curl -X POST localhost:8000/api/v1/dev/reset                               # すべてを初期状態に戻す
 ```
+
+## demo モード・Docker・Oracle
+
+`APP_MODE=demo` は公開デモ用です。PC もシミュレーションになり、ペアリングなしで誰でも操作できます。
+開発用 API と /docs は出さず、家電・シーン・通知を 1 時間ごとに初期状態に戻し、HSTS を返します(SEC-10・11・15)。
+
+```sh
+docker compose up --build -d        # demo + Oracle AI Database 26ai Free(初回は Oracle の起動に1〜2分)
+open http://localhost:8080/tv/
+docker compose down -v              # 止めて、Oracle のデータも消す
+```
+
+local モードはコンテナでは動かしません(コンテナの中からは Mac を操作できないため)。
+
+### 公開(Render)
+
+render.yaml に設定があります。Render の画面で New → Blueprint → このリポジトリを選ぶと、
+Dockerfile からデモが立ち上がります(HTTPS は Render が行う。DB はコンテナの中の SQLite)。
 
 ## セキュリティの前提
 
-家の中だけで使う前提の作りです。インターネットに公開しないでください。
+local モードは家の中だけで使う前提の作りです。インターネットに公開しないでください(公開してよいのは demo モードだけ)。
 
 - LAN(10.0.0.0/8・172.16.0.0/12・192.168.0.0/16)と localhost 以外からの接続は 403
 - localhost(サーバを動かしている Mac)以外からの API は、ペアリングで受け取ったトークンが必要
@@ -98,6 +118,17 @@ curl -X PUT localhost:8000/api/v1/dev/devices/ac-living/online \
 uv run pytest                                          # サーバ(分岐カバレッジ付き)
 uv run ruff check . && uv run ruff format --check .    # 書き方の確認
 npm install && npm test                                # 画面(Vitest・jsdom。ES2017 の書き方の確認を含む)
+npx playwright install chromium                        # 結合テストのブラウザ(初回のみ)
+npx playwright test                                    # 結合テスト(サーバを自動で起動する)
+npx playwright test -c playwright.system.config.js     # システムテスト(先に docker compose up)
+uvx pip-audit -r <(uv export --frozen --no-hashes)     # 依存ライブラリの脆弱性(SEC-17)
 ```
 
-テストは Mac を実際に操作しません(tests/conftest.py で `PC_CONTROL=false` にしている)。
+サーバのテストを Oracle に向けるときは、docker compose で Oracle を起動してから:
+
+```sh
+TEST_DATABASE_URL='oracle+oracledb://homehub:homehub-dev@localhost:1521/?service_name=FREEPDB1' uv run pytest --no-cov
+```
+
+テストは Mac を実際に操作しません(`PC_CONTROL=false` にしている)。
+Mac とスマホでの確認は手で行います(docs/test/device-checklist.md)。結果は docs/test/report.md にまとめています。

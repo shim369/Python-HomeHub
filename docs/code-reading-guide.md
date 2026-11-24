@@ -137,7 +137,18 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | web/remote/js/ui.js、main.js | 画面下部のメッセージ・接続エラーの帯・確認ダイアログ、全体の組み立て(401 で SC-10 へ) | 8.1 |
 | テスト:tests/web/remote.test.js | | |
 
-### ステップ10:その他
+### ステップ10:結合テスト・システムテストと公開
+
+| ファイル | 役割 | 設計書 |
+| --- | --- | --- |
+| playwright.config.js、tests/e2e/server.sh、tests/e2e/helpers.js | 結合テストの設定。まっさらな DB でサーバを起動し、テストごとに開発用 API で初期状態に戻す | 9.1 |
+| tests/e2e/*.spec.js | TV をキーで、スマホをタップで操作して、画面・API・DB がつながって動くかを確かめる | 9.1・9.2 |
+| tests/system/system.spec.js | Oracle 構成での一通りの操作と性能目標 | 8.2・9.1 |
+| app/services/maintenance.py の reset_demo | demo の1時間ごとのリセット | SEC-11 |
+| Dockerfile、docker/entrypoint.sh、docker-compose.yml、render.yaml | demo のコンテナ、Oracle での動作確認、公開先の設定 | 2.2・SEC-15 |
+| docs/test/*.md | テスト仕様書と結果、実機確認チェックリスト、テスト報告 | 9.2〜9.4 |
+
+### ステップ11:その他
 
 | ファイル | 役割 | 設計書 |
 | --- | --- | --- |
@@ -155,3 +166,4 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 6. スマホで音量スライダーを 40 から 80 まで1秒かけて動かして離したとき、API-04 は何回、どんな値で呼ばれますか。途中で SSE から volume=40 が届いたら、スライダーのつまみはどうなりますか(web/remote/js/pc.js)。
 7. TV のホームで家電カードを選んで家電操作画面を開き、確認ダイアログを出して「いいえ」で閉じ、戻るでホームに戻りました。それぞれのとき、フォーカスはどこにあり、router.js の screens・overlays はどうなっていますか。
 8. 解除されたスマホが音量を変えようとしたとき、サーバのどこで 401 になり、画面はどうやって SC-10 に戻りますか。
+9. Oracle で動かして初めて見つかった不具合が3つあります(docs/test/report.md の BUG-01〜03)。それぞれ、なぜ SQLite では起きなかったのかを説明してください。

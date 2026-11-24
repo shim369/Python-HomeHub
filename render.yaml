@@ -1,0 +1,17 @@
+# 公開デモ(demo モード)を Render に置くための設定(設計書 2.2「Docker が動くホスティング(Render 等)」)
+#
+# Render の画面で New → Blueprint → この GitHub リポジトリを選ぶと、この内容でサービスができる。
+# - HTTPS は Render が行い、HTTP は HTTPS に転送される(SEC-15。アプリは HSTS を返す)
+# - DB はコンテナの中の SQLite(再起動で初期データに戻る)。家電・シーン・通知は 1 時間ごとにも戻る(SEC-11)
+# - demo では PC を操作しない・開発用 API と /docs を出さない(SEC-10)
+services:
+  - type: web
+    name: python-homehub-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: APP_MODE
+        value: demo
