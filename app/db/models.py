@@ -139,6 +139,8 @@ class PairedClient(Base):
         "LAST_USED_AT", TZDateTime(), nullable=True
     )
     revoked: Mapped[bool] = mapped_column("REVOKED_FLG", Flag())
+    # 解除した日時(10.2「解除した端末は30日後に削除」のため。6.2 にない列。Q-UI-05)
+    revoked_at: Mapped[datetime | None] = mapped_column("REVOKED_AT", TZDateTime(), nullable=True)
 
 
 class Setting(Base):

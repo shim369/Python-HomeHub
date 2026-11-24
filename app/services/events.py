@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import threading
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime
 from typing import Any, Literal
@@ -102,19 +103,33 @@ class EventBroker:
 PING_INTERVAL_SEC = 15.0
 
 
+# イベントが届かないまま、この時間がたった接続は切る(SEC-13)
+IDLE_TIMEOUT_SEC = 30 * 60
+
+
 async def event_stream(
     broker: EventBroker,
     is_disconnected: Callable[[], Awaitable[bool]],
     ping_interval: float = PING_INTERVAL_SEC,
+    idle_timeout: float = IDLE_TIMEOUT_SEC,
+    monotonic: Callable[[], float] = time.monotonic,
 ) -> AsyncIterator[str]:
-    """SSE で1つの画面に送る文字列を順に返す。切断されたら購読をやめる。"""
+    """SSE で1つの画面に送る文字列を順に返す。切断されたら購読をやめる。
+
+    イベントが idle_timeout 秒届かなかったら終える(ping は数えない。SEC-13)。
+    ブラウザは自動で再接続する。
+    """
     queue = broker.subscribe()
+    last_event = monotonic()
     try:
         yield ": connected\n\n"
         while not await is_disconnected():
             try:
                 yield await asyncio.wait_for(queue.get(), timeout=ping_interval)
+                last_event = monotonic()
             except TimeoutError:
+                if monotonic() - last_event >= idle_timeout:
+                    break
                 yield ": ping\n\n"
     finally:
         broker.unsubscribe(queue)

@@ -13,6 +13,7 @@ SSE で画面に知らせる(7.3)。シミュレータの1秒ごとの更新(tic
 import asyncio
 import contextlib
 import logging
+import sys
 import threading
 from collections.abc import Callable
 from datetime import datetime
@@ -22,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.clock import now_jst
-from app.db.models import Device, DeviceStateLog
+from app.db.models import AppShortcut, Device, DeviceStateLog
 from app.drivers.base import DeviceDriver
 from app.drivers.pc_simulated import PcSimulatedDriver
 from app.drivers.simulator import (
@@ -31,7 +32,14 @@ from app.drivers.simulator import (
     DoorbellSimulator,
     LightSimulator,
 )
-from app.errors import device_offline, not_found
+from app.errors import (
+    device_offline,
+    forbidden,
+    not_found,
+    pc_control_unavailable,
+    validation_error,
+)
+from app.schemas.commands import REQUIRED_CAPABILITY, validate_params
 from app.schemas.device_state import validate_state_change
 from app.services.events import EventBroker
 from app.services.notifications import create_notification
@@ -54,15 +62,25 @@ SIMULATORS: dict[str, type[DeviceDriver]] = {
 }
 
 
-def create_driver(device: Device, app_mode: str) -> DeviceDriver:
-    """家電の種類と APP_MODE からドライバを選ぶ(7章冒頭)。"""
+def create_driver(
+    device: Device, app_mode: str, platform: str | None = None, pc_control: bool = True
+) -> DeviceDriver:
+    """家電の種類と APP_MODE・OS からドライバを選ぶ(7章冒頭)。
+
+    PC は、local モードの macOS なら実際に操作する pc_macos、それ以外(demo・テスト・ほかの OS)は
+    シミュレーション。demo モードでは PC 操作ドライバを読み込まない(SEC-10)。
+    pc_control が False(設定 PC_CONTROL=false。テストでは必ず False)なら、常にシミュレーション。
+    """
+    platform = platform or sys.platform
     if device.device_type in SIMULATORS:
         return SIMULATORS[device.device_type](device.device_id, device.state)
     if device.device_type == "pc":
-        if app_mode == "local":
-            # PC操作ドライバ(pc_macos.py)は後のフェーズで作る。
-            # それまでは local でもシミュレーションを使う(Q-SIM-04)
-            logger.warning("pc_macos driver is not implemented yet; using pc_simulated")
+        if app_mode == "local" and platform == "darwin" and pc_control:
+            from app.drivers.pc_macos import PcMacDriver
+
+            return PcMacDriver(device.device_id, device.state)
+        if app_mode == "local" and pc_control:
+            logger.warning("this OS is not supported for pc control; using pc_simulated (7.5)")
         return PcSimulatedDriver(device.device_id, device.state)
     raise ValueError(f"unknown device type: {device.device_type}")
 
@@ -90,11 +108,14 @@ class DeviceService:
         broker: EventBroker,
         app_mode: str,
         clock: Callable[[], datetime] = now_jst,
+        pc_control: bool = True,
     ) -> "DeviceService":
         """DB の家電ごとにドライバを作る。"""
         with session_factory() as session:
             devices = session.scalars(select(Device)).all()
-            drivers = {d.device_id: create_driver(d, app_mode) for d in devices}
+            drivers = {
+                d.device_id: create_driver(d, app_mode, pc_control=pc_control) for d in devices
+            }
         return cls(session_factory, broker, drivers, clock)
 
     def get_driver(self, device_id: str) -> DeviceDriver:
@@ -136,6 +157,63 @@ class DeviceService:
                 raise not_found(f"doorbell {device_id} not found")
             diff = driver.ring(self._clock())
             self._save(session, device, diff, "simulator")
+            return device
+
+    def run_command(
+        self, device_id: str, command: str, params: dict[str, Any], source: str
+    ) -> None:
+        """コマンド(API-10)を実行する。
+
+        - PC 以外・capabilities にない操作:400 VALIDATION_ERROR / 503 PC_CONTROL_UNAVAILABLE
+        - app_launch は APP_SHORTCUTS にある ID だけ。ほかは 403 FORBIDDEN(SEC-04)
+        - 実行したことは DEVICE_STATE_LOGS に残す(6.2「状態変更とコマンド実行の履歴」)
+        """
+        checked = validate_params(command, params)
+        with self._lock, self._session_factory() as session:
+            device = session.get(Device, device_id)
+            if device is None:
+                raise not_found(f"device {device_id} not found")
+            if device.device_type != "pc":
+                raise validation_error(f"device {device_id} does not accept commands")
+            if not device.online:
+                raise device_offline(f"device {device_id} is offline")
+            driver = self.get_driver(device_id)
+            if REQUIRED_CAPABILITY[command] not in driver.capabilities():
+                raise pc_control_unavailable(f"{command} is not available on this pc")
+            driver_params: dict[str, Any] = {}
+            if command == "app_launch":
+                app = session.get(AppShortcut, checked["app_id"])
+                if app is None or app.device_id != device_id:
+                    raise forbidden(f"app {checked['app_id']} is not allowed")
+                driver_params = {"app_id": app.app_id, "app_name": app.app_name}
+            driver.run_command(command, driver_params)
+            session.add(
+                DeviceStateLog(
+                    device_id=device_id,
+                    changed={"command": command, "params": checked},
+                    source=source,
+                    created_at=self._clock(),
+                )
+            )
+            session.commit()
+
+    def set_online(self, device_id: str, online: bool) -> Device:
+        """家電をオンライン・オフラインにする(7.2「障害を発生させる」。開発用API #42)。
+
+        SSE の device_state に online を入れて画面に知らせる(5.2 に online を足した。Q-UI-04)。
+        """
+        with self._lock, self._session_factory() as session:
+            device = session.get(Device, device_id)
+            if device is None:
+                raise not_found(f"device {device_id} not found")
+            now = self._clock()
+            device.online = online
+            device.updated_at = now
+            session.commit()
+            self._broker.publish(
+                "device_state",
+                {"id": device_id, "online": online, "state": {}, "updated_at": now},
+            )
             return device
 
     def tick(self) -> None:

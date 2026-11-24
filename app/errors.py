@@ -58,6 +58,26 @@ def external_api_error(message: str) -> AppError:
     return AppError(502, "EXTERNAL_API_ERROR", message)
 
 
+def unauthorized(message: str) -> AppError:
+    """401 UNAUTHORIZED(トークンがない、無効、解除済み)を作る。"""
+    return AppError(401, "UNAUTHORIZED", message)
+
+
+def forbidden(message: str) -> AppError:
+    """403 FORBIDDEN(許可していないアプリ、PC 以外からの PIN 発行、LAN の外から)を作る。"""
+    return AppError(403, "FORBIDDEN", message)
+
+
+def pairing_failed(reason: str) -> AppError:
+    """422 PAIRING_FAILED(PIN が違う・期限切れ・失敗回数の上限)。reason は details に入れる。"""
+    return AppError(422, "PAIRING_FAILED", f"pairing failed: {reason}", {"reason": reason})
+
+
+def rate_limited(message: str) -> AppError:
+    """429 RATE_LIMITED(リクエスト数の上限を超えた。SEC-12)を作る。"""
+    return AppError(429, "RATE_LIMITED", message)
+
+
 def error_body(code: str, message: str, details: dict | None = None) -> dict:
     """エラーのレスポンスの本文を、5.3 の共通形式で作る。"""
     return {"error": {"code": code, "message": message, "details": details or {}}}

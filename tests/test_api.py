@@ -1,6 +1,7 @@
 """API(5章)のテスト。API-01〜09、11〜14(API-10 は未実装)。"""
 
 import asyncio
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -10,6 +11,7 @@ from sqlalchemy import update
 from app.clients.weather import WeatherClient
 from app.config import Settings
 from app.db.models import Device, Notification
+from app.errors import AppError
 from app.main import create_app
 from app.routers.events import events
 from tests.conftest import FakeClock
@@ -448,6 +450,10 @@ class TestEvents:
         # SSE は終わらないストリームのため、TestClient では読まずにエンドポイント関数を直接呼ぶ。
         # 中身の配信は tests/test_events.py で確かめている
         class DisconnectedRequest:
+            def __init__(self):
+                self.app = app
+                self.client = SimpleNamespace(host="192.168.1.10")
+
             async def is_disconnected(self):
                 return True
 
@@ -455,9 +461,27 @@ class TestEvents:
             res = await events(DisconnectedRequest(), app.state.broker)
             assert res.media_type == "text/event-stream"
             assert res.headers["cache-control"] == "no-cache"
+            assert app.state.sse_connections.total == 1
             assert [c async for c in res.body_iterator] == [": connected\n\n"]
+            # 切れたら接続数を減らす(SEC-13)
+            assert app.state.sse_connections.total == 0
 
         asyncio.run(main())
+
+    def test_connection_limit_per_ip(self, app):
+        """API-12 同じ IP からの4本目は 429、全体で 101本目も 429(SEC-13)。"""
+        counter = app.state.sse_connections
+        for _ in range(3):
+            counter.acquire("192.168.1.10")
+        with pytest.raises(AppError) as e:
+            counter.acquire("192.168.1.10")
+        assert e.value.code == "RATE_LIMITED"
+        for i in range(97):
+            counter.acquire(f"192.168.2.{i}")
+        with pytest.raises(AppError):
+            counter.acquire("192.168.3.1")
+        counter.release("192.168.1.10")
+        counter.acquire("192.168.3.1")
 
 
 class TestHealth:

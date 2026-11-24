@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{BASE_DIR / 'homehub.db'}"
     weather_latitude: float = 35.6895
     weather_longitude: float = 139.6917
+    # local モードの macOS で PC を実際に操作するか(7.5)。false ならシミュレーション
+    # (テストでは必ず false)
+    pc_control: bool = True
 
     @property
     def is_demo(self) -> bool:

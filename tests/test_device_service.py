@@ -48,11 +48,23 @@ class TestCreateDriver:
                 create_driver(s.get(Device, "curtain-bedroom"), "demo"), CurtainSimulator
             )
 
-    @pytest.mark.parametrize("mode", ["local", "demo"])
-    def test_pc_uses_simulation_in_this_phase(self, factory, mode):
-        """PC は local・demo のどちらでも当面シミュレーションになる(#4)。"""
+    @pytest.mark.parametrize(
+        ("mode", "platform"), [("demo", "darwin"), ("local", "linux"), ("demo", "linux")]
+    )
+    def test_pc_uses_simulation_unless_local_macos(self, factory, mode, platform):
+        """PC は local モードの macOS 以外ではシミュレーション(demo では使わない。SEC-10)。"""
         with factory() as s:
-            assert isinstance(create_driver(s.get(Device, "pc-study"), mode), PcSimulatedDriver)
+            driver = create_driver(s.get(Device, "pc-study"), mode, platform)
+        assert isinstance(driver, PcSimulatedDriver)
+
+    def test_pc_uses_macos_driver_in_local_mode_on_macos(self, factory, monkeypatch):
+        """local モードの macOS では、実際に操作する PC 操作ドライバ(7.5)。"""
+        import app.drivers.pc_macos as pc_macos
+
+        monkeypatch.setattr(pc_macos, "accessibility_trusted", lambda: True)
+        with factory() as s:
+            driver = create_driver(s.get(Device, "pc-study"), "local", "darwin")
+        assert isinstance(driver, pc_macos.PcMacDriver)
 
     def test_unknown_type(self):
         """知らない種類の家電は ValueError。"""

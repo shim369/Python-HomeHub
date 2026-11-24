@@ -1,16 +1,18 @@
-"""API-02・03・04・14 家電(設計書 5.1・5.2)。"""
+"""API-02・03・04・10・14 家電(設計書 5.1・5.2)。"""
 
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AppShortcut, Device
 from app.deps import get_device_service, get_session
 from app.errors import not_found
+from app.schemas.commands import CommandIn, CommandOut
 from app.schemas.common import ErrorOut
 from app.schemas.devices import AppOut, DeviceOut
+from app.security import client_host
 from app.services.devices import DeviceService
 
 router = APIRouter(tags=["devices"])
@@ -81,12 +83,47 @@ def get_device(
 )
 def update_device_state(
     device_id: str,
+    request: Request,
     changes: dict[str, Any] = Body(...),
     service: DeviceService = Depends(get_device_service),
 ) -> DeviceOut:
-    """API-04 家電の状態を変更する。変える項目だけを受け取り、変更後の家電全体を返す。"""
-    device = service.apply_changes(device_id, changes, source="user")
+    """API-04 家電の状態を変更する。変える項目だけを受け取り、変更後の家電全体を返す。
+
+    履歴の SOURCE は、TV(PC 自身)からなら user、ペアリングしたスマホからなら remote(6.2)。
+    """
+    device = service.apply_changes(device_id, changes, source=request.state.source)
     return to_device_out(device, service)
+
+
+# スリープ・アプリ起動は 1 分に 3 回まで(SEC-06)
+LIMITED_COMMANDS = {"sleep", "app_launch"}
+
+
+@router.post(
+    "/devices/{device_id}/commands",
+    response_model=CommandOut,
+    status_code=202,
+    responses={
+        400: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        429: {"model": ErrorOut},
+        503: {"model": ErrorOut},
+    },
+    summary="API-10 コマンドの実行(スライド送り・アプリ起動・スリープ)",
+)
+def run_command(
+    device_id: str,
+    body: CommandIn,
+    request: Request,
+    service: DeviceService = Depends(get_device_service),
+) -> CommandOut:
+    """API-10 PC にコマンドを送る。受け付けたら 202 と {"accepted": true} を返す。"""
+    if body.command in LIMITED_COMMANDS:
+        request.app.state.command_limiter.check(
+            client_host(request) or "unknown", "too many commands"
+        )
+    service.run_command(device_id, body.command, body.params, source=request.state.source)
+    return CommandOut(accepted=True)
 
 
 @router.get(

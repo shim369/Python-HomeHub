@@ -6,10 +6,15 @@ import app.main
 from app.config import Settings
 from app.main import create_app
 
+# local モードでは LAN の外からの接続を拒否するので、テストの接続元を PC 自身にする(SEC-03)
+LOCALHOST = ("127.0.0.1", 50000)
+
 
 def make_client(mode: str = "local") -> TestClient:
     """指定した APP_MODE のアプリにつながるクライアントを返す。"""
-    return TestClient(create_app(Settings(app_mode=mode)), raise_server_exceptions=False)
+    return TestClient(
+        create_app(Settings(app_mode=mode)), raise_server_exceptions=False, client=LOCALHOST
+    )
 
 
 def test_shared_files_are_served(tmp_path, monkeypatch):
@@ -19,7 +24,7 @@ def test_shared_files_are_served(tmp_path, monkeypatch):
         (tmp_path / name).mkdir(parents=True)
     (tmp_path / "shared/js/api.js").write_text("export const x = 1;\n", encoding="utf-8")
     monkeypatch.setattr(app.main, "WEB_DIR", tmp_path)
-    client = TestClient(create_app(Settings()), raise_server_exceptions=False)
+    client = TestClient(create_app(Settings()), raise_server_exceptions=False, client=LOCALHOST)
 
     res = client.get("/shared/js/api.js")
     assert res.status_code == 200
@@ -113,7 +118,7 @@ def test_unexpected_exception_returns_500_without_stack():
     def boom():
         raise RuntimeError("secret detail")
 
-    res = TestClient(app, raise_server_exceptions=False).get("/api/v1/_boom")
+    res = TestClient(app, raise_server_exceptions=False, client=LOCALHOST).get("/api/v1/_boom")
     assert res.status_code == 500
     body = res.json()
     assert body["error"]["code"] == "INTERNAL_ERROR"

@@ -15,10 +15,15 @@ from app.config import BASE_DIR, Settings, get_settings
 from app.db.session import make_engine, make_session_factory
 from app.errors import register_error_handlers
 from app.logging_config import register_access_log, setup_logging
-from app.routers import devices, events, health, notifications, rooms, scenes, weather
+from app.routers import dev, devices, events, health, notifications, pairing, rooms, scenes, weather
 from app.routers import settings as settings_router
+from app.routers.events import ConnectionCounter
+from app.routers.pairing import PIN_INPUT_LIMIT_PER_MINUTE
+from app.security import RateLimiter, register_security
 from app.services.devices import DeviceService, running_simulator
 from app.services.events import EventBroker
+from app.services.maintenance import running_cleanup
+from app.services.pairing import PairingService
 
 API_PREFIX = "/api/v1"
 WEB_DIR = BASE_DIR / "web"
@@ -48,8 +53,13 @@ def create_app(
         起動時に DB から家電を読み込み、シミュレータの1秒ごとの更新を始める。終了時に止める。
         """
         broker.bind_loop(asyncio.get_running_loop())
-        app.state.device_service = DeviceService.load(session_factory, broker, settings.app_mode)
-        async with running_simulator(app.state.device_service, enabled=run_simulator):
+        app.state.device_service = DeviceService.load(
+            session_factory, broker, settings.app_mode, pc_control=settings.pc_control
+        )
+        async with (
+            running_simulator(app.state.device_service, enabled=run_simulator),
+            running_cleanup(session_factory, enabled=run_simulator),  # 10.2 古いデータの削除
+        ):
             yield
 
     # SEC-10: demo モードでは /docs(OpenAPI)を登録しない
@@ -63,8 +73,14 @@ def create_app(
     app.state.weather_client = weather_client or WeatherClient(
         settings.weather_latitude, settings.weather_longitude
     )
+    app.state.pairing = PairingService(session_factory)  # 5.4 ペアリング
+    app.state.pin_limiter = RateLimiter(PIN_INPUT_LIMIT_PER_MINUTE)  # SEC-12 PIN の入力
+    app.state.command_limiter = RateLimiter(3)  # SEC-06 スリープ・アプリ起動は 1 分に 3 回
+    app.state.sse_connections = ConnectionCounter()  # SEC-13
 
     register_error_handlers(app)
+    # 後に登録したミドルウェアほど外側で動く。アクセスログを一番外にして、拒否した要求も記録する
+    register_security(app, settings)
     register_access_log(app)
 
     for module in (
@@ -76,8 +92,12 @@ def create_app(
         settings_router,
         events,
         health,
+        pairing,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
+    # SEC-10:開発用 API(/api/v1/dev/*)は demo モードでは登録しない
+    if not settings.is_demo:
+        app.include_router(dev.router, prefix=API_PREFIX)
 
     # 画面とAPIを同じオリジンから配信する(SEC-14)
     app.mount("/tv", StaticFiles(directory=WEB_DIR / "tv", html=True), name="tv")

@@ -1,15 +1,62 @@
-"""API-12 状態変化・通知のプッシュ(SSE)(設計書 5.2・7.3)。
+"""API-12 状態変化・通知のプッシュ(SSE)(設計書 5.2・7.3・SEC-13)。
 
-SEC-13(同時接続数の上限・無通信の切断)は今回の範囲外で、まだ実装していない。
+- 同時接続は全体で 100、IP ごとに 3 まで。超えたら 429 RATE_LIMITED
+- イベントが 30 分届かない接続は切る(services/events.py の event_stream)
+- トークンは ?token= で受け付ける(SSE はヘッダーを付けられないため。5.4。app/security.py)
 """
+
+import threading
+from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from app.deps import get_broker
+from app.errors import rate_limited
+from app.security import client_host
 from app.services.events import EventBroker, event_stream
 
 router = APIRouter(tags=["events"])
+
+MAX_CONNECTIONS = 100
+MAX_CONNECTIONS_PER_IP = 3
+
+
+class ConnectionCounter:
+    """SSE の接続数を数える(全体と IP ごと)。"""
+
+    def __init__(self) -> None:
+        """数を 0 から始める。"""
+        self._lock = threading.Lock()
+        self.total = 0
+        self.per_ip: dict[str, int] = {}
+
+    def acquire(self, ip: str) -> None:
+        """1 本増やす。上限を超えるなら増やさずに 429。"""
+        with self._lock:
+            if self.total >= MAX_CONNECTIONS or self.per_ip.get(ip, 0) >= MAX_CONNECTIONS_PER_IP:
+                raise rate_limited("too many event streams")
+            self.total += 1
+            self.per_ip[ip] = self.per_ip.get(ip, 0) + 1
+
+    def release(self, ip: str) -> None:
+        """1 本減らす。"""
+        with self._lock:
+            self.total -= 1
+            self.per_ip[ip] -= 1
+            if self.per_ip[ip] <= 0:
+                del self.per_ip[ip]
+
+
+async def counted(
+    stream: AsyncIterator[str], counter: ConnectionCounter, ip: str
+) -> AsyncIterator[str]:
+    """ストリームが終わったら(切断・無通信の切断を含む)接続数を減らす。"""
+    try:
+        async for chunk in stream:
+            yield chunk
+    finally:
+        counter.release(ip)
 
 
 @router.get(
@@ -20,8 +67,11 @@ router = APIRouter(tags=["events"])
 )
 async def events(request: Request, broker: EventBroker = Depends(get_broker)):
     """API-12 状態変化・通知を SSE(text/event-stream)で送り続ける。"""
+    counter: ConnectionCounter = request.app.state.sse_connections
+    ip = client_host(request) or "unknown"
+    counter.acquire(ip)
     return StreamingResponse(
-        event_stream(broker, request.is_disconnected),
+        counted(event_stream(broker, request.is_disconnected), counter, ip),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

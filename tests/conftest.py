@@ -21,6 +21,12 @@ def run_migrations(database_url: str) -> None:
     command.upgrade(cfg, "head")
 
 
+@pytest.fixture(autouse=True)
+def no_real_pc_control(monkeypatch):
+    """テストでは、この PC を実際に操作しない(音量・キー・アプリ起動・スリープ)。"""
+    monkeypatch.setenv("PC_CONTROL", "false")
+
+
 @pytest.fixture
 def db_url(tmp_path: Path) -> str:
     """テストごとに一時ファイルの SQLite を作り、マイグレーション済みの接続先を返す。"""
