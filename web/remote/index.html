@@ -2,10 +2,65 @@
 <html lang="ja">
 <head>
 	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Python-HomeHub リモコン</title>
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#0b0d11">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<title>HomeHub リモコン</title>
+	<link rel="manifest" href="manifest.webmanifest">
+	<link rel="icon" type="image/png" href="icon.png">
+	<link rel="apple-touch-icon" href="icon.png">
+	<link rel="stylesheet" href="css/remote.css">
 </head>
 <body>
-	<p>準備中</p>
+	<!--
+		スマホ画面 SC-09・SC-10(設計書 3.5)。縦長(幅360〜430px)、ボタンは48px以上、よく使う操作は下半分。
+		中身は js/ の各ファイルが API の値から描く。
+	-->
+
+	<!-- サーバに接続できないときの帯(8.1) -->
+	<div class="banner" id="banner" role="alert" hidden>
+		<strong>サーバに接続できません</strong>
+		<span>同じWi-Fiにつながっているか確認してください</span>
+	</div>
+
+	<!-- ===== SC-10 ペアリング ===== -->
+	<main class="pair" id="pair" hidden>
+		<h1 class="pair__title">HomeHub に接続</h1>
+		<p class="pair__notice" role="alert" hidden></p>
+		<p class="pair__lead">TV の「設定」→「スマホを接続」で表示された 6 桁の PIN を入力してください。</p>
+		<form class="pair__form" autocomplete="off">
+			<label class="field">
+				<span class="field__label">PIN(6桁)</span>
+				<input class="field__input field__input--pin num" id="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required>
+			</label>
+			<p class="pair__error" role="alert" hidden></p>
+			<label class="field">
+				<span class="field__label">この端末の名前(任意)</span>
+				<input class="field__input" id="client-name" name="name" maxlength="50" placeholder="例:自分のiPhone">
+			</label>
+			<button class="primary-button" type="submit" disabled>接続</button>
+		</form>
+	</main>
+
+	<!-- ===== SC-09 スマホリモコン ===== -->
+	<div class="remote" id="remote" hidden>
+		<main class="tab-panel" id="tab-pc" role="tabpanel" aria-label="PC"></main>
+		<main class="tab-panel" id="tab-devices" role="tabpanel" aria-label="家電" hidden></main>
+
+		<!-- 失敗したときの理由など(8.1「スマホは画面下部」) -->
+		<p class="message" id="message" role="status" aria-live="polite" hidden></p>
+
+		<!-- 下端のタブ -->
+		<nav class="tabbar" role="tablist" aria-label="切り替え">
+			<button class="tabbar__tab" type="button" role="tab" aria-selected="true" aria-controls="tab-pc">PC</button>
+			<button class="tabbar__tab" type="button" role="tab" aria-selected="false" aria-controls="tab-devices">家電</button>
+		</nav>
+	</div>
+
+	<!-- 確認ダイアログ(スリープ。SEC-06) -->
+	<div class="confirm" id="confirm" role="dialog" aria-modal="true" hidden><div class="confirm__box"></div></div>
+
+	<script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,11 @@
+{
+	"name": "Python-HomeHub リモコン",
+	"short_name": "HomeHub",
+	"start_url": "/remote/",
+	"scope": "/remote/",
+	"display": "standalone",
+	"background_color": "#0b0d11",
+	"theme_color": "#0b0d11",
+	"lang": "ja",
+	"icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

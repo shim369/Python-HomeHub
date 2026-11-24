@@ -79,3 +79,6 @@
 | Q-UI-07 | 3.1 の SC-05「QR コードと PIN を表示」の QR コードを作る方法(ライブラリ)が決まっていない。外部ライブラリを読み込むと CSP(`default-src 'self'`)と依存の追加に関わる | QR コードは出さず、接続用の URL を文字で出す(screens/settings.js) |
 | Q-UI-08 | 4.3 にあるのはホーム画面のフォーカスの決まりだけで、SC-02〜08 の移動の決まりがない | 各画面で data-focus の要素を列の数(columns)と data-span で並べ、上下左右で動かす(screens/base.js)。初期フォーカスは 3.1 のとおり |
 | Q-UI-09 | 3.1 の SC-02 の「使う API」に API-10(コマンド)があるが、3.4 では PC のスライド送り・アプリ起動・スリープは「スマホからだけ操作する」とある(矛盾) | 3.4 に合わせ、TV では音量・ミュートだけにし、ほかは「スマホから確認付きで操作します」と表示する(screens/device.js の renderPc)。TV から API-10 は呼ばない |
+| Q-UI-10 | 8.1 に、PIN を続けて間違えて使えなくなったとき(PAIRING_FAILED の too_many_failures)の文言がない | 「PINを続けて間違えたため、このPINは使えなくなりました。TVで新しいPINを表示してください」(web/remote/js/pair.js) |
+| Q-UI-11 | スマホでトークンをどこに保存するかが決まっていない | localStorage(キー homehub.token)。使えないブラウザでは開いている間だけメモリに持つ(web/remote/js/pair.js) |
+| Q-UI-12 | 家電タブのシーンのボタンを押したとき、TV と同じく確認ダイアログを出すかが決まっていない(3.5 は確認をスリープだけに書いている) | 確認せずにすぐ実行し、結果を画面下部に出す(web/remote/js/devices.js) |

@@ -1,0 +1,574 @@
+/* =========================================================
+   Python-HomeHub — スマホ画面(SC-09・SC-10)のスタイル
+   設計書 3.5:縦長(幅360〜430px)、ボタンは48×48px以上、よく使う操作は下半分
+   色は TV 画面(web/tv/css/main.css)と同じ。フォントは端末のものを使う(日本語フォントを読み込まない)
+   ========================================================= */
+
+:root {
+	--bg: #0b0d11;
+	--surface: #14171d;
+	--surface-2: #1f232b;
+	--line: rgba(255, 255, 255, 0.08);
+
+	--text: #f4f1ea;
+	--text-2: #a9afb8;
+	--text-3: #8a909a;
+
+	--accent: #ffb547; /* 電源オン */
+	--accent-ink: #1a1206;
+	--accent-soft: rgba(255, 181, 71, 0.15);
+	--net: #6fd3b0; /* オンライン */
+	--alert: #ff6b5e;
+
+	--r: 18px;
+	--tap: 48px; /* 押せる大きさの下限(3.5) */
+	--tabbar: 64px;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+	font-size: 16px;
+	line-height: 1.5;
+	-webkit-text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+button,
+input {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	min-height: var(--tap);
+	min-width: var(--tap);
+	border: 0;
+	border-radius: var(--r);
+	background: var(--surface-2);
+	cursor: pointer;
+	transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* 押したときに一瞬光らせる(3.5) */
+.is-flash {
+	animation: flash 0.35s ease-out;
+}
+
+@keyframes flash {
+	from {
+		box-shadow: 0 0 0 6px rgba(255, 181, 71, 0.55);
+	}
+	to {
+		box-shadow: 0 0 0 0 rgba(255, 181, 71, 0);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.is-flash {
+		animation: none;
+	}
+}
+
+.num {
+	font-variant-numeric: tabular-nums;
+}
+
+.muted {
+	color: var(--text-3);
+	margin: 0;
+}
+
+.empty {
+	color: var(--text-2);
+	text-align: center;
+	padding: 48px 0;
+}
+
+/* ---------- 接続エラーの帯(8.1) ---------- */
+.banner {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+	background: var(--alert);
+	color: #1c0503;
+	font-size: 14px;
+}
+
+/* ---------- SC-10 ペアリング ---------- */
+.pair {
+	max-width: 430px;
+	margin: 0 auto;
+	padding: calc(48px + env(safe-area-inset-top)) 20px 40px;
+}
+
+.pair__title {
+	margin: 0 0 12px;
+	font-size: 26px;
+}
+
+.pair__lead {
+	color: var(--text-2);
+	margin: 0 0 28px;
+}
+
+.pair__notice {
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.pair__form {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.field__label {
+	color: var(--text-2);
+	font-size: 14px;
+}
+
+.field__input {
+	min-height: 52px;
+	padding: 0 16px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface);
+}
+
+.field__input--pin {
+	font-size: 32px;
+	letter-spacing: 0.4em;
+	text-align: center;
+}
+
+.field__input[aria-invalid="true"] {
+	border-color: var(--alert);
+}
+
+.pair__error {
+	margin: -12px 0 0;
+	color: var(--alert);
+	font-size: 14px;
+}
+
+.primary-button {
+	min-height: 56px;
+	background: var(--accent);
+	color: var(--accent-ink);
+	font-weight: 700;
+	font-size: 18px;
+}
+
+/* ---------- SC-09 共通 ---------- */
+.remote {
+	max-width: 430px;
+	margin: 0 auto;
+}
+
+.tab-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: calc(20px + env(safe-area-inset-top)) 16px calc(var(--tabbar) + 72px + env(safe-area-inset-bottom));
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px;
+	border-radius: var(--r);
+	background: var(--surface);
+	border: 1px solid var(--line);
+}
+
+.panel__title {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--text-2);
+	letter-spacing: 0.06em;
+}
+
+.panel__note {
+	margin: 0;
+	font-size: 13px;
+	color: var(--text-3);
+}
+
+/* 失敗の理由など(画面下部。8.1) */
+.message {
+	position: fixed;
+	left: 16px;
+	right: 16px;
+	bottom: calc(var(--tabbar) + 12px + env(safe-area-inset-bottom));
+	z-index: 10;
+	max-width: 398px;
+	margin: 0 auto;
+	padding: 12px 16px;
+	border-radius: 14px;
+	background: var(--surface-2);
+	border: 1px solid var(--line);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.message--error {
+	border-color: var(--alert);
+	color: #ffd6d2;
+}
+
+/* 下端のタブ */
+.tabbar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 10;
+	display: flex;
+	padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+	gap: 8px;
+	background: rgba(11, 13, 17, 0.92);
+	border-top: 1px solid var(--line);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+}
+
+.tabbar__tab {
+	flex: 1;
+	min-height: 52px;
+	background: transparent;
+	color: var(--text-2);
+	font-weight: 700;
+}
+
+.tabbar__tab[aria-selected="true"] {
+	background: var(--surface-2);
+	color: var(--text);
+}
+
+/* ---------- PC タブ ---------- */
+.pc__header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.pc__name {
+	margin: 0;
+	font-size: 24px;
+}
+
+.pc__status {
+	margin: 0;
+	font-size: 14px;
+	color: var(--text-2);
+}
+
+.pc__status.is-online {
+	color: var(--net);
+}
+
+.pc__status.is-offline {
+	color: var(--alert);
+}
+
+.meters {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+.meter {
+	padding: 14px 16px;
+	border-radius: var(--r);
+	background: var(--surface);
+	border: 1px solid var(--line);
+}
+
+.meter__head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	margin-bottom: 10px;
+}
+
+.meter__label {
+	color: var(--text-2);
+	font-size: 14px;
+}
+
+.meter__value {
+	font-size: 22px;
+	font-weight: 600;
+}
+
+.meter__track {
+	display: block;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--surface-2);
+	overflow: hidden;
+}
+
+.meter__fill {
+	display: block;
+	height: 100%;
+	width: calc(var(--value, 0) * 100%);
+	background: var(--net);
+	transition: width 0.4s;
+}
+
+.pc__controls {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.pc__controls.is-disabled {
+	opacity: 0.5;
+}
+
+/* 音量スライダー */
+.volume {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.volume__input {
+	flex: 1;
+	height: var(--tap);
+	margin: 0;
+	background: transparent;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.volume__input::-webkit-slider-runnable-track {
+	height: 8px;
+	border-radius: 4px;
+	background: linear-gradient(to right, var(--accent) calc(var(--value, 0) * 100%), var(--surface-2) 0);
+}
+
+.volume__input::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 28px;
+	height: 28px;
+	margin-top: -10px;
+	border-radius: 50%;
+	background: var(--text);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.volume__input::-moz-range-track {
+	height: 8px;
+	border-radius: 4px;
+	background: var(--surface-2);
+}
+
+.volume__input::-moz-range-progress {
+	height: 8px;
+	border-radius: 4px;
+	background: var(--accent);
+}
+
+.volume__input::-moz-range-thumb {
+	width: 28px;
+	height: 28px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--text);
+}
+
+.volume__value {
+	width: 3ch;
+	text-align: right;
+	font-size: 22px;
+	font-weight: 600;
+}
+
+.toggle.is-on {
+	background: var(--accent);
+	color: var(--accent-ink);
+	font-weight: 700;
+}
+
+/* プレゼン:「前へ」「次へ」は画面幅の半分ずつ(3.5) */
+.slides {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.slide-button {
+	min-height: 96px;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.slide-button--next {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+
+.apps {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+	gap: 10px;
+}
+
+.app-button {
+	padding: 0 12px;
+}
+
+.danger-button {
+	background: rgba(255, 107, 94, 0.14);
+	color: var(--alert);
+	font-weight: 700;
+}
+
+/* ---------- 家電タブ ---------- */
+.devices {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.device {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 60px;
+}
+
+.device__body {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.device__name {
+	font-weight: 700;
+}
+
+.device__status {
+	color: var(--text-2);
+	font-size: 14px;
+}
+
+.device.is-offline .device__status {
+	color: var(--alert);
+}
+
+.power {
+	width: 76px;
+	font-weight: 700;
+	color: var(--text-2);
+}
+
+.power.is-on {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+
+.scenes {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.scene-button {
+	min-height: 56px;
+	font-weight: 700;
+}
+
+/* ---------- 確認ダイアログ ---------- */
+.confirm {
+	position: fixed;
+	inset: 0;
+	z-index: 30;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+	background: rgba(0, 0, 0, 0.6);
+}
+
+.confirm__box {
+	width: 100%;
+	max-width: 398px;
+	padding: 20px;
+	border-radius: 22px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+}
+
+.confirm__title {
+	margin: 0 0 6px;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.confirm__text {
+	margin: 0;
+	color: var(--text-2);
+}
+
+.confirm__buttons {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	margin-top: 20px;
+}
+
+.confirm__button {
+	min-height: 56px;
+	font-weight: 700;
+}
+
+.confirm__button--yes {
+	background: var(--alert);
+	color: #1c0503;
+}
