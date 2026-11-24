@@ -10,7 +10,7 @@
 | 単体テスト(画面) | Vitest | 219 件 | すべて合格(ES2017 の書き方の確認を含む) |
 | 結合テスト | Playwright | 43 件 | すべて合格(integration-test-spec.md) |
 | システムテスト | Playwright・pytest(Oracle) | 自動 7 件 + Oracle で pytest 259 件 | すべて合格(system-test-spec.md) |
-| 実機確認 | 手動 | 14 項目 | 未実施(device-checklist.md) |
+| 実機確認 | 手動 | 14 項目 | 1 項目 OK(DC-05。TV のみ)、残り 13 項目は未実施(device-checklist.md) |
 | 脆弱性の確認(SEC-17) | pip-audit・npm audit | — | 0 件 |
 
 ## 見つかった不具合
@@ -38,5 +38,5 @@ Issue は起票せず、コミットの説明に記録した(公開しない前�
 
 ## 残っていること
 
-- 実機確認(device-checklist.md の 14 項目)。Mac と実際のスマホで手で確かめる
+- 実機確認(device-checklist.md の残り 13 項目と、DC-05 のスマホ側)。Mac と実際のスマホで手で確かめる
 - 公開(demo を Render などに置く)と、公開後のレスポンスヘッダーの確認(10.4 SEC-07・14・15)
