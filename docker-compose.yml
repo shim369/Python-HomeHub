@@ -1,0 +1,32 @@
+# demo モード + Oracle AI Database 26ai Free(設計書 2.2・6章「動作確認は Oracle(Docker)」)
+#
+#   docker compose up --build        # 初回は Oracle の起動に1〜2分かかる
+#   http://localhost:8080/tv/
+#
+# Oracle のパスワードは開発用の固定値。公開先では使わない(公開先は SQLite。README)
+services:
+  oracle:
+    image: gvenzl/oracle-free:slim-faststart
+    environment:
+      ORACLE_PASSWORD: homehub-dev
+      APP_USER: homehub
+      APP_USER_PASSWORD: homehub-dev
+    ports:
+      - "1521:1521"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  app:
+    build: .
+    depends_on:
+      oracle:
+        condition: service_healthy
+    environment:
+      APP_MODE: demo
+      DATABASE_URL: oracle+oracledb://homehub:homehub-dev@oracle:1521/?service_name=FREEPDB1
+    ports:
+      - "8080:8000"  # 8000 は Mac で直接動かす開発サーバが使うため

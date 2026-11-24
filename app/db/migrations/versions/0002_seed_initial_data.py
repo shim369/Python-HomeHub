@@ -95,6 +95,18 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """upgrade で登録した初期データを削除する。"""
-    for table in ("SETTINGS", "APP_SHORTCUTS", "SCENE_ACTIONS", "SCENES", "DEVICES", "ROOMS"):
+    """upgrade で登録した初期データを削除する。
+
+    家電を参照している履歴・通知を先に消す(Oracle は外部キーを確かめるため。SQLite は確かめない)。
+    """
+    for table in (
+        "DEVICE_STATE_LOGS",
+        "NOTIFICATIONS",
+        "SETTINGS",
+        "APP_SHORTCUTS",
+        "SCENE_ACTIONS",
+        "SCENES",
+        "DEVICES",
+        "ROOMS",
+    ):
         op.execute(sa.text(f'DELETE FROM "{table}"'))

@@ -35,7 +35,9 @@ def session(db_url):
 
 def test_migration_creates_nine_tables(db_url):
     """マイグレーションで 6.1 の9テーブルができる。"""
-    names = set(inspect(make_engine(db_url)).get_table_names()) - {"alembic_version"}
+    # Oracle は大文字の名前を小文字にそろえて返すので、大文字にして比べる
+    names = {n.upper() for n in inspect(make_engine(db_url)).get_table_names()}
+    names -= {"ALEMBIC_VERSION"}
     assert names == TABLES
 
 

@@ -35,7 +35,8 @@ def cleanup(session_factory: sessionmaker[Session], now: datetime) -> tuple[int,
         logs = session.execute(delete(DeviceStateLog).where(DeviceStateLog.created_at < border))
         clients = session.execute(
             delete(PairedClient).where(
-                PairedClient.revoked.is_(True), PairedClient.revoked_at < border
+                PairedClient.revoked == True,  # noqa: E712 Oracle の NUMBER(1) は IS で比べられない
+                PairedClient.revoked_at < border,
             )
         )
         session.commit()

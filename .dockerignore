@@ -1,0 +1,11 @@
+.venv
+.git
+node_modules
+__pycache__
+*.db
+.env
+.coverage
+.pytest_cache
+.ruff_cache
+tests
+docs

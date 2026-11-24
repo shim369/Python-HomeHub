@@ -24,7 +24,8 @@ def list_notifications(
         Notification.created_at.desc(), Notification.notification_id.desc()
     )
     if unread:
-        query = query.where(Notification.read.is_(False))
+        # Oracle の NUMBER(1) は「IS 0」と比べられないので = で比べる(Flag 型が 1/0 に変える)
+        query = query.where(Notification.read == False)  # noqa: E712
     return [NotificationOut(**notification_to_dict(n)) for n in session.scalars(query).all()]
 
 

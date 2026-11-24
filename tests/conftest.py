@@ -4,6 +4,7 @@ DB はテストごとに一時ファイルの SQLite を作り、Alembic のマ�
 (テーブル作成と初期データ)を実際に流してから使う。
 """
 
+import os
 from pathlib import Path
 
 import pytest
@@ -27,9 +28,26 @@ def no_real_pc_control(monkeypatch):
     monkeypatch.setenv("PC_CONTROL", "false")
 
 
+def reset_database(database_url: str) -> None:
+    """DB を空に戻してから、マイグレーションを流し直す(Oracle で動かすとき用)。"""
+    cfg = Config(str(BASE_DIR / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", database_url)
+    cfg.attributes["configure_logger"] = False
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+
+
 @pytest.fixture
 def db_url(tmp_path: Path) -> str:
-    """テストごとに一時ファイルの SQLite を作り、マイグレーション済みの接続先を返す。"""
+    """テストごとに一時ファイルの SQLite を作り、マイグレーション済みの接続先を返す。
+
+    環境変数 TEST_DATABASE_URL があれば、その DB(Oracle など)をテストごとに作り直して使う
+    (設計書 6章「動作確認は Oracle」。README のテストの節)。
+    """
+    other = os.environ.get("TEST_DATABASE_URL")
+    if other:
+        reset_database(other)
+        return other
     url = f"sqlite:///{tmp_path / 'test.db'}"
     run_migrations(url)
     return url

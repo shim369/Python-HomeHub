@@ -115,7 +115,7 @@ class PairingService:
             return list(
                 session.scalars(
                     select(PairedClient)
-                    .where(PairedClient.revoked.is_(False))
+                    .where(PairedClient.revoked == False)  # noqa: E712 Oracle は IS で比べられない
                     .order_by(PairedClient.created_at.desc())
                 ).all()
             )

@@ -76,9 +76,12 @@ class JsonText(TypeDecorator):
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
     def process_result_value(self, value, dialect):
-        """読み出すときに JSON の文字列を dict に戻す。"""
-        if value is None:
-            return None
+        """読み出すときに JSON の文字列を dict に戻す。
+
+        Oracle(python-oracledb)は IS JSON 制約のある列を、はじめから dict にして返すことがある。
+        """
+        if value is None or isinstance(value, (dict, list)):
+            return value
         return json.loads(value)
 
 
