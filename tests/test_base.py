@@ -77,7 +77,7 @@ def test_tv_fonts_are_served():
 
 
 def test_remote_page_is_served():
-    """/remote/ でスマホ画面(SC-09・SC-10)と、その CSS・JavaScript・manifest・アイコンが配信される。"""
+    """/remote/ でスマホ画面(SC-09・SC-10)と、その CSS・JS・manifest・アイコンが配信される。"""
     client = make_client()
     res = client.get("/remote/")
     assert res.status_code == 200
