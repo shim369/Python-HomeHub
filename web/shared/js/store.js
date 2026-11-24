@@ -17,6 +17,7 @@ export function createStore() {
 		weather: null,
 		weatherError: false,
 		unreadCount: 0,
+		phoneCount: null, // 接続中のスマホの台数(API-17)。読み込むまでは null
 	};
 	var listeners = [];
 
@@ -117,6 +118,12 @@ export function createStore() {
 			state.weather = weather;
 			state.weatherError = weather === null;
 			notify("weather", weather);
+		},
+
+		/** 接続中のスマホの台数(PC のカード。3.3) */
+		setPhoneCount: function (count) {
+			state.phoneCount = count;
+			notify("phones", count);
 		},
 
 		setUnreadCount: function (count) {

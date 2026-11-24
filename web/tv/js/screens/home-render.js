@@ -196,8 +196,8 @@ function cardBody(doc, device, roomName) {
 				doc.createTextNode(s.muted ? "ミュート " : "音量 "),
 				el(doc, "b", "num", s.volume),
 			]);
-			// 接続中のスマホの台数を返す API はまだない(ペアリングは後のフェーズ。docs/questions.md Q-UI-03)
-			var phoneRow = append(el(doc, "span", "pc-meta__row"), [icon(doc, "phone"), doc.createTextNode("スマホ接続 "), el(doc, "b", "num", "—")]);
+			// 接続中のスマホの台数(API-17)は renderPhoneCount で入れる。読み込むまでは「—」
+			var phoneRow = append(el(doc, "span", "pc-meta__row"), [icon(doc, "phone"), doc.createTextNode("スマホ接続 "), el(doc, "b", "num pc-phones", "—")]);
 			var stats = append(el(doc, "span", "pc-stats"), [
 				ring(doc, "CPU", s.cpu_percent),
 				ring(doc, "メモリ", s.memory_percent),
@@ -318,6 +318,17 @@ export function renderCards(doc, devices, rooms) {
 		},
 	);
 	applyRoomFilter(doc, selectedRoom(doc));
+}
+
+/**
+ * PC のカードに、接続中のスマホの台数を入れる(3.3)。
+ * @param {Document} doc
+ * @param {number|null} count API-17 の件数。読み込めていなければ null(「—」)
+ */
+export function renderPhoneCount(doc, count) {
+	Array.prototype.forEach.call(doc.querySelectorAll("#device-cards .pc-phones"), function (node) {
+		node.textContent = count === null || count === undefined ? "—" : String(count);
+	});
 }
 
 // ---------------------------------------------------------------- 部屋タブ

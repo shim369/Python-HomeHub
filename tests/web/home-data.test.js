@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../web/shared/js/api.js";
 import { createStore } from "../../web/shared/js/store.js";
-import { CLOCK_INTERVAL_MS, createHomeScreen, startHomeData, WEATHER_INTERVAL_MS } from "../../web/tv/js/screens/home.js";
+import { CLOCK_INTERVAL_MS, createHomeScreen, PHONES_INTERVAL_MS, startHomeData, WEATHER_INTERVAL_MS } from "../../web/tv/js/screens/home.js";
 import { devices, ROOMS, SCENES, WEATHER } from "./fixtures.js";
 import { focusedName, loadHomeDom, press } from "./helpers.js";
 
@@ -78,10 +78,39 @@ describe("読み込み", () => {
 		expect(document.querySelector(".hint__action").textContent).toBe("リビングの照明を操作する");
 	});
 
-	it("時計は10秒ごと、天気は10分ごとに更新する。close で止める", () => {
-		expect(ctx.timers.calls.map((c) => c[1])).toEqual([CLOCK_INTERVAL_MS, WEATHER_INTERVAL_MS]);
+	it("時計は10秒ごと、天気は10分ごと、スマホの台数は10秒ごとに更新する。close で止める", () => {
+		expect(ctx.timers.calls.map((c) => c[1])).toEqual([CLOCK_INTERVAL_MS, WEATHER_INTERVAL_MS, PHONES_INTERVAL_MS]);
 		ctx.handle.close();
-		expect(ctx.timers.cleared).toEqual([1, 2]);
+		expect(ctx.timers.cleared).toEqual([1, 2, 3]);
+	});
+});
+
+describe("PC のカードの、接続中のスマホの台数(3.3・API-17)", () => {
+	const phones = () => document.querySelector('.card[data-id="pc-study"] .pc-phones').textContent;
+
+	it("API-17 の件数を出し、取り直したら変わる。家電の更新で描き直しても残る", async () => {
+		let list = [{ id: "a" }, { id: "b" }];
+		const api = fakeApi({ getPairedClients: async () => list });
+		const ctx = await start(api);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(phones()).toBe("2");
+		list = [{ id: "a" }];
+		await ctx.timers.calls[2][0]();
+		expect(phones()).toBe("1");
+		api.handlers.device_state({ id: "pc-study", state: { cpu_percent: 50 }, updated_at: "x" });
+		expect(phones()).toBe("1");
+	});
+
+	it("取れなければ「—」", async () => {
+		await start(
+			fakeApi({
+				getPairedClients: async () => {
+					throw new ApiError(500, "INTERNAL_ERROR", "x");
+				},
+			}),
+		);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(phones()).toBe("—");
 	});
 });
 

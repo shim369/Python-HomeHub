@@ -19,7 +19,7 @@ PIN_INPUT_LIMIT_PER_MINUTE = 5  # SEC-12 PIN の入力は 1 分に 5 回まで
 class PinOut(BaseModel):
     pin: str
     expires_at: datetime
-    #: スマホで開く接続用の URL(TV に QR コードと一緒に出す)
+    #: スマホで開く接続用の URL(TV に文字で出す。QR コードは出さない。設計書 5.4)
     url: str
 
 
