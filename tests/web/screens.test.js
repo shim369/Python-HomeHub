@@ -530,6 +530,20 @@ describe("SC-05 設定", () => {
 		expect(timers.pending.size).toBe(0);
 	});
 
+	it("PC 以外から PIN を出そうとしたら(403)、PC の画面から行うよう知らせる", async () => {
+		const a = api({
+			issuePin: async () => {
+				throw new ApiError(403, "FORBIDDEN", "x");
+			},
+		});
+		router.push(createSettingsScreen(document, { api: a, dialog: createDialog(document, router), timers: fakeTimers() }));
+		await flush();
+		["down", "down", "down"].forEach((k) => router.handleAction(k, false));
+		router.handleAction("enter", false);
+		await flush();
+		expect(document.getElementById("toast").textContent).toBe("スマホの接続は、サーバを動かしているPCの画面からだけ行えます");
+	});
+
 	it("接続中のスマホを、確認してから解除する", async () => {
 		const a = api();
 		const dialog = createDialog(document, router);

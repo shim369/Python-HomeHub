@@ -98,6 +98,11 @@ export function createSettingsScreen(doc, deps) {
 				screen.rerender();
 			},
 			function (err) {
+				if (err && err.code === "FORBIDDEN") {
+					// API-15 は PC 自身からだけ(SEC-01)。8.1 に文言がないため仮(docs/questions.md Q-DEMO-03)
+					showToast(doc, "スマホの接続は、サーバを動かしているPCの画面からだけ行えます");
+					return;
+				}
 				toastError(doc, err);
 			},
 		);

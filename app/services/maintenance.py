@@ -4,6 +4,8 @@
 - 解除した端末(PAIRED_CLIENTS)は、解除から 30 日後に削除する
 
 サーバの起動中、1 日に 1 回動かす(起動直後にも 1 回)。
+
+demo モードでは、家電・シーン・通知を 1 時間ごとに初期状態に戻す(SEC-11 公開デモの荒らし対策)。
 """
 
 import asyncio
@@ -16,12 +18,14 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.clock import now_jst
-from app.db.models import DeviceStateLog, PairedClient
+from app.db import seed_data
+from app.db.models import DeviceStateLog, Notification, PairedClient, Scene, SceneAction
 
 logger = logging.getLogger("app.maintenance")
 
 RETENTION = timedelta(days=30)
 CLEANUP_INTERVAL_SEC = 24 * 60 * 60
+DEMO_RESET_INTERVAL_SEC = 60 * 60  # SEC-11 1時間ごと
 
 
 def cleanup(session_factory: sessionmaker[Session], now: datetime) -> tuple[int, int]:
@@ -58,6 +62,69 @@ async def run_cleanup_forever(
 async def running_cleanup(session_factory: sessionmaker[Session], enabled: bool = True):
     """削除の定期実行をバックグラウンドで動かし、終了時に止める。"""
     task = asyncio.create_task(run_cleanup_forever(session_factory)) if enabled else None
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+
+def initial_device_states() -> dict[str, dict]:
+    """初期データ(app/db/seed_data.py)の家電の状態。"""
+    return {device_id: dict(state) for device_id, _room, _name, _type, state in seed_data.DEVICES}
+
+
+def reset_demo(session_factory: sessionmaker[Session], device_service) -> None:
+    """家電・シーン・通知を初期状態に戻す(SEC-11)。
+
+    - 家電:状態を初期データに戻し、オンラインにする(DeviceService.reset_states)
+    - シーン:初期データで作り直す(API では変えられないが、設計書どおり戻す)
+    - 通知:すべて消す
+    表示設定(SETTINGS)は SEC-11 の対象に書かれていないので戻さない(docs/questions.md Q-DEMO-01)。
+    """
+    device_service.reset_states(initial_device_states())
+    with session_factory() as session:
+        session.execute(delete(Notification))
+        session.execute(delete(SceneAction))
+        session.execute(delete(Scene))
+        session.flush()
+        for row in seed_data.SCENES:
+            session.add(Scene(scene_id=row["SCENE_ID"], name=row["NAME"], sort_no=row["SORT_NO"]))
+        session.flush()
+        for scene_id, seq_no, device_id, action in seed_data.SCENE_ACTIONS:
+            session.add(
+                SceneAction(scene_id=scene_id, seq_no=seq_no, device_id=device_id, action=action)
+            )
+        session.commit()
+
+
+async def run_demo_reset_forever(
+    session_factory: sessionmaker[Session],
+    device_service,
+    interval: float = DEMO_RESET_INTERVAL_SEC,
+) -> None:
+    """interval 秒ごとに reset_demo する。失敗しても止めない。"""
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            await asyncio.to_thread(reset_demo, session_factory, device_service)
+            logger.info("demo reset done")
+        except Exception:
+            logger.exception("demo reset failed")
+
+
+@contextlib.asynccontextmanager
+async def running_demo_reset(
+    session_factory: sessionmaker[Session], device_service, enabled: bool = True
+):
+    """demo のリセットをバックグラウンドで動かし、終了時に止める。"""
+    task = (
+        asyncio.create_task(run_demo_reset_forever(session_factory, device_service))
+        if enabled
+        else None
+    )
     try:
         yield
     finally:

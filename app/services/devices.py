@@ -216,6 +216,31 @@ class DeviceService:
             )
             return device
 
+    def reset_states(self, initial: dict[str, dict[str, Any]]) -> None:
+        """家電の状態を初期状態に戻し、オンラインにする(SEC-11 demo の1時間ごとのリセット)。
+
+        ドライバも初期状態で作り直す(動作中のカーテンも止まる)。変わった家電は SSE で知らせる。
+        履歴には残さない(利用者の操作ではないため)。
+        """
+        now = self._clock()
+        with self._lock, self._session_factory() as session:
+            for device_id, state in initial.items():
+                device = session.get(Device, device_id)
+                driver = self._drivers.get(device_id)
+                if device is None or driver is None:
+                    continue
+                self._drivers[device_id] = type(driver)(device_id, state)
+                if device.state == state and device.online:
+                    continue
+                device.state = dict(state)
+                device.online = True
+                device.updated_at = now
+                self._broker.publish(
+                    "device_state",
+                    {"id": device_id, "online": True, "state": dict(state), "updated_at": now},
+                )
+            session.commit()
+
     def tick(self) -> None:
         """全家電の状態を1秒分進める(7.2)。"""
         now = self._clock()

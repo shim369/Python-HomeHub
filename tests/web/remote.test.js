@@ -314,6 +314,17 @@ describe("SC-09 PC タブ", () => {
 		expect(root.querySelector(".toggle").disabled).toBe(true);
 	});
 
+	it("PC で使えない操作は出さない(アクセシビリティの許可がなければスライド送りがない。9.4)", () => {
+		const list = devices();
+		list.find((d) => d.type === "pc").capabilities = ["volume", "app_launch"];
+		store.setDevices(list);
+		const { root } = setup();
+		const titles = Array.from(root.querySelectorAll(".panel"))
+			.filter((p) => !p.hidden)
+			.map((p) => p.querySelector(".panel__title").textContent);
+		expect(titles).toEqual(["音量", "アプリ"]);
+	});
+
 	it("PC がなければその旨を出す", () => {
 		store.setDevices(devices().filter((d) => d.type !== "pc"));
 		const { root } = setup();

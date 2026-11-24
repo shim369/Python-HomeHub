@@ -22,7 +22,7 @@ from app.routers.pairing import PIN_INPUT_LIMIT_PER_MINUTE
 from app.security import RateLimiter, register_security
 from app.services.devices import DeviceService, running_simulator
 from app.services.events import EventBroker
-from app.services.maintenance import running_cleanup
+from app.services.maintenance import running_cleanup, running_demo_reset
 from app.services.pairing import PairingService
 
 API_PREFIX = "/api/v1"
@@ -59,6 +59,12 @@ def create_app(
         async with (
             running_simulator(app.state.device_service, enabled=run_simulator),
             running_cleanup(session_factory, enabled=run_simulator),  # 10.2 古いデータの削除
+            # SEC-11:demo モードでは 1 時間ごとに家電・シーン・通知を初期状態に戻す
+            running_demo_reset(
+                session_factory,
+                app.state.device_service,
+                enabled=run_simulator and settings.is_demo,
+            ),
         ):
             yield
 

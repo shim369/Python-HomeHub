@@ -25,6 +25,7 @@ from app.errors import AppError, error_body, forbidden, rate_limited, unauthoriz
 
 API_PREFIX = "/api/v1"
 CSP = "default-src 'self'"
+HSTS = "max-age=31536000"  # SEC-15 1年
 CSP_EXEMPT = ("/docs", "/redoc", "/openapi.json")
 UPDATE_METHODS = {"POST", "PATCH", "PUT", "DELETE"}
 UPDATE_LIMIT_PER_MINUTE = 120  # SEC-12
@@ -143,4 +144,7 @@ def register_security(app: FastAPI, settings: Settings) -> None:
         response = await call_next(request)
         if not path.startswith(CSP_EXEMPT):
             response.headers["Content-Security-Policy"] = CSP  # SEC-07
+        if settings.is_demo:
+            # SEC-15:公開するデモは HTTPS だけで受け付ける(HTTPS 化は公開先が行う)
+            response.headers["Strict-Transport-Security"] = HSTS
         return response

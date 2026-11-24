@@ -5,6 +5,8 @@
  *                                                    └─ pair.js(SC-10 ペアリング)
  *
  * トークンがないか、401(接続が解除された)のときだけ SC-10 を出す。接続できたら SC-09 に移る(3.2)。
+ * トークンがなくても API が使えるとき(demo モード・サーバを動かしている PC 自身)は、ペアリングを省く
+ * (5.4「demo モードではペアリングを省略」。docs/questions.md Q-DEMO-02)。
  * テストからは各ファイルを直接 import する。このファイルだけが画面を動かし始めるので、テストでは import しない。
  */
 
@@ -22,10 +24,11 @@ var events = null;
 var api = createApi({
 	getToken: tokens.get,
 	onUnauthorized: function () {
-		// 接続が解除された(8.1)。トークンを捨てて SC-10 へ
+		// 接続が解除された(8.1)。トークンを捨てて SC-10 へ。まだ接続したことがなければ知らせは出さない
+		var hadToken = Boolean(tokens.get());
 		tokens.clear();
 		stop();
-		pairScreen.show("接続が解除されました。もう一度PINを入力してください");
+		pairScreen.show(hadToken ? "接続が解除されました。もう一度PINを入力してください" : "");
 	},
 });
 
@@ -116,5 +119,11 @@ tabs.forEach(function (tab) {
 if (tokens.get()) {
 	start();
 } else {
-	pairScreen.show();
+	// トークンなしで使えるか確かめる。401 なら onUnauthorized が SC-10 を出す
+	api.getRooms().then(start, function (err) {
+		if (err && err.code === "NETWORK_ERROR") {
+			pairScreen.show();
+			banner.check();
+		}
+	});
 }

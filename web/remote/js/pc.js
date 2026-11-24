@@ -227,13 +227,13 @@ export function createPcTab(doc, deps) {
 				append(el(doc, "div", "volume"), [refs.volume, refs.volumeValue]),
 				refs.mute,
 			]),
-			section("プレゼン", [
+			(refs.slidePanel = section("プレゼン", [
 				append(el(doc, "div", "slides"), [prev, next]),
 				end,
 				el(doc, "p", "panel__note", "スライドショーの開始はMacで行ってください。前面にあるウィンドウ(Keynote・PowerPoint・プレビューなど)に効きます"),
-			]),
-			section("アプリ", [refs.apps]),
-			section("電源", [sleepButton]),
+			])),
+			(refs.appsPanel = section("アプリ", [refs.apps])),
+			(refs.sleepPanel = section("電源", [sleepButton])),
 		]);
 		append(root, [
 			append(el(doc, "header", "pc__header"), [refs.name, refs.status]),
@@ -270,6 +270,11 @@ export function createPcTab(doc, deps) {
 		refs.mute.classList.toggle("is-on", Boolean(st.muted));
 		refs.mute.setAttribute("aria-pressed", String(Boolean(st.muted)));
 		refs.mute.textContent = st.muted ? "ミュート中" : "ミュート";
+		// PC で使えない操作は出さない(アクセシビリティの許可がなければ slide がない。7.5・9.4)
+		var caps = d.capabilities || [];
+		refs.slidePanel.hidden = caps.indexOf("slide") === -1;
+		refs.appsPanel.hidden = caps.indexOf("app_launch") === -1;
+		refs.sleepPanel.hidden = caps.indexOf("sleep") === -1;
 		refs.controls.classList.toggle("is-disabled", !d.online);
 		Array.prototype.forEach.call(refs.controls.querySelectorAll("button, input"), function (b) {
 			b.disabled = !d.online;
