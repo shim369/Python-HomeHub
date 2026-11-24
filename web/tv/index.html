@@ -72,6 +72,12 @@
 			</section>
 		</main>
 
+		<!-- ===== SC-02〜05:ホームの上に開く画面(router.js が開け閉めする) ===== -->
+		<section class="screen" id="screen-device" aria-label="家電操作" hidden></section>
+		<section class="screen" id="screen-scenes" aria-label="シーン" hidden></section>
+		<section class="screen" id="screen-notifications" aria-label="通知" hidden></section>
+		<section class="screen" id="screen-settings" aria-label="設定" hidden></section>
+
 		<!-- ===== 操作ガイド:使えるキーと、決定で何が起きるか(フォーカス中の要素に合わせて変える) ===== -->
 		<footer class="hintbar">
 			<div class="hintbar__keys">
@@ -84,6 +90,10 @@
 					<span class="key key--ok num">OK</span>
 					<span class="hint__action">—</span>
 				</span>
+				<span class="hint" id="hint-back" hidden>
+					<span class="key key--text">戻る</span>
+					ひとつ前へ
+				</span>
 				<span class="hint">
 					<span class="color-dot color-dot--red" aria-hidden="true"></span>おやすみ
 					<span class="color-dot color-dot--blue" aria-hidden="true"></span>外出
@@ -95,6 +105,14 @@
 				<span id="conn-text">· サーバに接続しています</span>
 			</div>
 		</footer>
+
+		<!-- ===== 重ねて出す表示:SC-06 確認ダイアログ・SC-07 割り込み通知・SC-08 接続エラー ===== -->
+		<div class="overlay overlay--dialog" id="dialog" role="dialog" aria-modal="true" hidden><div class="dialog__box"></div></div>
+		<div class="overlay overlay--alert" id="alert" role="alertdialog" hidden><div class="alert__box"></div></div>
+		<div class="overlay overlay--offline" id="offline" role="alertdialog" hidden><div class="offline__box"></div></div>
+
+		<!-- トースト(8.1) -->
+		<div class="toast" id="toast" role="status" aria-live="polite"></div>
 	</div>
 	<script type="module" src="js/main.js"></script>
 </body>

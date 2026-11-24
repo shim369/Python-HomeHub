@@ -85,6 +85,10 @@ export function createStore() {
 				merged[k] = event.state[k];
 			});
 			device.state = merged;
+			// オンライン・オフラインの切り替え(7.2「障害を発生させる」。docs/questions.md Q-UI-04)
+			if (typeof event.online === "boolean") {
+				device.online = event.online;
+			}
 			if (event.updated_at) {
 				device.updated_at = event.updated_at;
 			}
@@ -93,6 +97,15 @@ export function createStore() {
 		},
 
 		findDevice: findDevice,
+
+		/** シーンを ID で探す。なければ null */
+		findScene: function (id) {
+			return (
+				state.scenes.filter(function (s) {
+					return s.id === id;
+				})[0] || null
+			);
+		},
 
 		setScenes: function (scenes) {
 			state.scenes = scenes;

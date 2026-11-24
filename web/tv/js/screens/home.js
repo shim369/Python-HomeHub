@@ -29,10 +29,21 @@ export var WEATHER_INTERVAL_MS = 10 * 60 * 1000;
 /**
  * ホーム画面のフォーカスと操作を作る。
  * @param {Document} doc
- * @param {object} [options] focus.js の createFocusManager に渡すオプション(テスト用)
+ * @param {object} [options]
+ * @param {function(): number} [options.now] focus.js に渡す現在時刻(テスト用)
+ * @param {function(HTMLElement)} [options.onFocus] フォーカスが移ったとき
+ * @param {function(HTMLElement)} [options.onCard] 家電カードの決定(SC-02 を開く)
+ * @param {function(string|null)} [options.onScene] シーンの決定。「すべて」なら null(SC-06・SC-03)
+ * @param {function()} [options.onNotifications] 通知ボタンの決定(SC-04)
+ * @param {function()} [options.onSettings] 設定ボタンの決定(SC-05)
  */
 export function createHomeScreen(doc, options) {
 	var opts = options || {};
+	function call(name, arg) {
+		if (opts[name]) {
+			opts[name](arg);
+		}
+	}
 	var hint = doc.querySelector(".hint__action");
 
 	function all(selector) {
@@ -84,7 +95,10 @@ export function createHomeScreen(doc, options) {
 				},
 				columns: "row",
 				edges: { left: "tabs", down: "cards" },
-				// TODO: 通知画面(SC-04)・設定画面(SC-05)ができたら、決定で開く
+				// 通知ボタンは通知画面(SC-04)、設定ボタンは設定画面(SC-05)
+				onEnter: function (el) {
+					call(el.id === "notif-button" ? "onNotifications" : "onSettings");
+				},
 			},
 			cards: {
 				items: cards,
@@ -97,7 +111,10 @@ export function createHomeScreen(doc, options) {
 				entry: function () {
 					return 0; // 1行目の左端(1列目の一番上)
 				},
-				// TODO: 家電操作画面(SC-02)ができたら、決定で開く
+				// 家電操作画面(SC-02)を開く
+				onEnter: function (el) {
+					call("onCard", el);
+				},
 			},
 			scenes: {
 				items: function () {
@@ -109,12 +126,13 @@ export function createHomeScreen(doc, options) {
 					// 家電カードから← で入るときは右の列の上(外出)(4.3)
 					return fromGroup === "cards" ? 1 : 0;
 				},
-				// TODO: 確認ダイアログ(SC-06)・シーン画面(SC-03)ができたら、決定で開く
+				// シーンは確認ダイアログ(SC-06)を出して実行。「すべて」はシーン画面(SC-03)
+				onEnter: function (el) {
+					call("onScene", el.getAttribute("data-scene") || null);
+				},
 			},
 		},
-		// 戻る・カラーボタン(4.1)。ホームでは戻るキーで何もしない。
-		// TODO: 赤=おやすみ・青=外出(SC-06)、黄=設定(SC-05)は、その画面ができたらつなぐ
-		onAction: function () {},
+		// 戻る・カラーボタン(4.1)は router.js が処理する(ホームでは戻るキーで何もしない)
 	};
 
 	function showHint(el) {
@@ -133,8 +151,22 @@ export function createHomeScreen(doc, options) {
 		},
 	});
 
+	var started = false;
 	return {
+		root: doc.querySelector(".main"),
 		start: manager.start,
+		/** 画面を開く(router.js から呼ぶ)。データの読み込み前なら何もしない(startHomeData が start する) */
+		open: function () {},
+		close: function () {},
+		/** 前の画面から戻ったとき、移る前に選んでいた要素に戻す(4.2 の5) */
+		resume: function () {
+			if (started || manager.current()) {
+				manager.refocus();
+			}
+		},
+		markStarted: function () {
+			started = true;
+		},
 		handleAction: manager.handleAction,
 		focusElement: manager.focusElement,
 		current: manager.current,
@@ -157,7 +189,10 @@ export function createHomeScreen(doc, options) {
  * @param {object} [options]
  * @param {object} [options.timers] setInterval の代わり(テスト用)
  * @param {function(): Date} [options.now] 現在時刻(テスト用)
- * @param {function(Error)} [options.onError] 読み込みに失敗したとき(テスト用。既定はコンソールに出す。8.4)
+ * @param {function(Error)} [options.onError] 読み込みに失敗したとき(既定はコンソールに出す。8.4)
+ * @param {function(object)} [options.onAlert] alert の通知が届いたとき(SC-07 割り込み通知)
+ * @param {function()} [options.onDisconnected] サーバとの接続が切れた・読み込めなかったとき(SC-08)
+ * @param {function()} [options.onConnected] SSE がつながった(つながり直した)とき
  * @returns {Promise<{close: function()}>} 読み込みが終わったら解決する
  */
 export async function startHomeData(doc, screen, api, store, options) {
@@ -226,19 +261,36 @@ export async function startHomeData(doc, screen, api, store, options) {
 		}
 	}
 
-	try {
-		var results = await Promise.all([api.getRooms(), api.getDevices(), api.getScenes(), api.getNotifications(true)]);
-		store.setRooms(results[0]);
-		store.setDevices(results[1]);
-		store.setScenes(results[2]);
-		store.setUnreadCount(results[3].length);
-	} catch (e) {
-		// TODO: 接続エラー画面(SC-08)ができたら、そちらを出す
-		onError(e);
+	/** 部屋・家電・シーン・未読数を読み込む。読み込めたら true */
+	async function loadAll() {
+		try {
+			var results = await Promise.all([
+				api.getRooms(),
+				api.getDevices(),
+				api.getScenes(),
+				api.getNotifications(true),
+			]);
+			store.setRooms(results[0]);
+			store.setDevices(results[1]);
+			store.setScenes(results[2]);
+			store.setUnreadCount(results[3].length);
+			return true;
+		} catch (e) {
+			onError(e);
+			if (e && e.code === "NETWORK_ERROR" && opts.onDisconnected) {
+				opts.onDisconnected(); // 8.1 サーバに接続できない → SC-08
+			}
+			return false;
+		}
 	}
+
+	await loadAll();
 
 	// 読み込みのあとで初期フォーカスを当てる(4.2 の1)
 	screen.start();
+	if (screen.markStarted) {
+		screen.markStarted();
+	}
 
 	var connDot = doc.getElementById("conn-dot");
 	var connText = doc.getElementById("conn-text");
@@ -257,17 +309,33 @@ export async function startHomeData(doc, screen, api, store, options) {
 		},
 		notification: function (n) {
 			store.addNotification(n);
+			// alert は画面に割り込んで出す(6.2 LEVEL_CD・SC-07)
+			if (n.level === "alert" && opts.onAlert) {
+				opts.onAlert(n);
+			}
 		},
 		resync: reloadDevices,
 		open: function () {
 			showConnection(true);
+			if (opts.onConnected) {
+				opts.onConnected();
+			}
 		},
 		error: function () {
 			showConnection(false);
+			if (opts.onDisconnected) {
+				opts.onDisconnected();
+			}
 		},
 	});
 
 	return {
+		/** 全部を読み込み直す(SC-08 の再試行のあと)。読み込めたら true */
+		reload: async function () {
+			var ok = await loadAll();
+			loadWeather();
+			return ok;
+		},
 		close: function () {
 			events.close();
 			timers.clearInterval(clockTimer);

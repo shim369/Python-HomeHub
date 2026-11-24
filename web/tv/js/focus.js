@@ -15,6 +15,7 @@
  *         edges: { up: "tabs", left: "scenes" },  // 端からどのグループへ移るか。ないものは「動かない」
  *         entry: function (fromGroup, items) { ... }, // 初めて入るときの要素の位置(省略時は 0)
  *         onEnter: function (el) { ... },  // 決定キーの動作
+ *         onKey: function (action, el) { ... }, // 要素ごとのキーの処理(スライダーの←→など)。処理したら true
  *       },
  *     },
  *     onAction: function (action, current) { ... },  // 矢印・決定以外のキー(戻る・カラーボタン)
@@ -240,6 +241,11 @@ export function createFocusManager(map, options) {
 			return false;
 		}
 		lastActionAt = t;
+		// スライダーの上では←→で値を増減する(4.1)など、グループが先にキーを処理できる
+		var onKey = group(current.group).onKey;
+		if (onKey && onKey(action, current.element)) {
+			return true;
+		}
 		if (DIRECTIONS.indexOf(action) !== -1) {
 			return move(action);
 		}
@@ -308,6 +314,22 @@ export function createFocusManager(map, options) {
 		handleAction: handleAction,
 		focusElement: focusElement,
 		groupOf: groupOf,
+		/**
+		 * 今の要素にもう一度フォーカスを当てる(前の画面に戻ったとき。4.2 の5)。
+		 * 要素がなくなっていれば同じグループの入口、それもなければ start と同じ
+		 */
+		refocus: function () {
+			if (current && itemsOf(current.group).indexOf(current.element) !== -1) {
+				setFocus(current.group, current.element);
+				return;
+			}
+			var el = current ? entryOf(current.group, null) : null;
+			if (el) {
+				setFocus(current.group, el);
+			} else {
+				start();
+			}
+		},
 		current: function () {
 			return current;
 		},

@@ -8,30 +8,7 @@
  *   SSE で状態が変わってもフォーカスの位置が動かない(7.3)
  */
 
-/** アイコン(線で描いた SVG。8.2) */
-var ICONS = {
-	light: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
-	aircon: '<path d="M6 12H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 8h12"/><path d="M18.3 17.7a2.5 2.5 0 0 1-3.16 3.83 2.53 2.53 0 0 1-1.14-2V12"/><path d="M6.6 15.6A2 2 0 1 0 10 17v-5"/>',
-	curtain: '<path d="M3 3h18"/><path d="M20 7H8"/><path d="M20 11H8"/><path d="M10 19h10"/><path d="M8 15h12"/><path d="M4 3v14"/><circle cx="4" cy="19" r="2"/>',
-	doorbell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-	pc: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
-	thermo: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
-	volume: '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 5.6a9 9 0 0 1 0 12.8"/>',
-	muted: '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M22 9l-6 6M16 9l6 6"/>',
-	phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
-	moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-	exit: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
-	tv: '<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/>',
-	play: '<path d="M7 4l13 8-13 8z"/>',
-	grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
-	sunny: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
-	cloudy: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
-	rainy: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M16 14v6M8 14v6M12 16v6"/>',
-	snowy: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01"/>',
-};
-
-/** エアコンのモード(7.1)の表示名 */
-var AIRCON_MODES = { cool: "冷房", heat: "暖房", dry: "除湿", auto: "自動" };
+import { AIRCON_MODES, append, el, fmt1, hhmm, ICONS, icon } from "../ui.js";
 
 /**
  * シーンごとの見た目(アイコン・短い説明・リモコンのカラーボタン)。API にはない画面の文言なので、
@@ -50,53 +27,6 @@ export var SCENES_ON_HOME = 3;
 var RING_CIRCUMFERENCE = 276.5;
 
 var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-
-// ---------------------------------------------------------------- 小さな道具
-
-function el(doc, tag, className, text) {
-	var node = doc.createElement(tag);
-	if (className) {
-		node.className = className;
-	}
-	if (text !== undefined && text !== null) {
-		node.textContent = String(text);
-	}
-	return node;
-}
-
-/** 決まった SVG アイコンを作る(innerHTML は ICONS の中身にだけ使う。SEC-07) */
-function icon(doc, name, className) {
-	var wrap = doc.createElement("span");
-	wrap.innerHTML =
-		'<svg viewBox="0 0 24 24" aria-hidden="true"' +
-		(className ? ' class="' + className + '"' : "") +
-		">" +
-		(ICONS[name] || ICONS.play) +
-		"</svg>";
-	return wrap.firstChild;
-}
-
-function append(parent, children) {
-	children.forEach(function (child) {
-		if (child) {
-			parent.appendChild(child);
-		}
-	});
-	return parent;
-}
-
-function fmt1(n) {
-	return Number(n).toFixed(1);
-}
-
-function pad2(n) {
-	return (n < 10 ? "0" : "") + n;
-}
-
-/** 「9:05」 */
-function hhmm(date) {
-	return pad2(date.getHours()) + ":" + pad2(date.getMinutes());
-}
 
 /**
  * 子要素を、キーが同じものは使い回して並べ直す。新しいものは作り、なくなったものは消す。

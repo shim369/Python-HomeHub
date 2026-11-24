@@ -76,3 +76,6 @@
 | Q-UI-04 | 7.2「障害を発生させる」で家電をオフラインにしたことを画面に知らせる方法が、5.2 の SSE の形(id・state・updated_at)にない | device_state のイベントに online を足した(app/services/devices.py の set_online) |
 | Q-UI-05 | 10.2「解除した端末は30日後に削除」のために、いつ解除したかの記録が 6.2 の PAIRED_CLIENTS にない | REVOKED_AT(NULL 可)の列を足した(マイグレーション 0003) |
 | Q-UI-06 | SEC-12 は slowapi を挙げているが、PIN の入力・スリープ・アプリ起動だけ別の上限がある | 依存を増やさないよう、同じ動きの RateLimiter を app/security.py に書いた |
+| Q-UI-07 | 3.1 の SC-05「QR コードと PIN を表示」の QR コードを作る方法(ライブラリ)が決まっていない。外部ライブラリを読み込むと CSP(`default-src 'self'`)と依存の追加に関わる | QR コードは出さず、接続用の URL を文字で出す(screens/settings.js) |
+| Q-UI-08 | 4.3 にあるのはホーム画面のフォーカスの決まりだけで、SC-02〜08 の移動の決まりがない | 各画面で data-focus の要素を列の数(columns)と data-span で並べ、上下左右で動かす(screens/base.js)。初期フォーカスは 3.1 のとおり |
+| Q-UI-09 | 3.1 の SC-02 の「使う API」に API-10(コマンド)があるが、3.4 では PC のスライド送り・アプリ起動・スリープは「スマホからだけ操作する」とある(矛盾) | 3.4 に合わせ、TV では音量・ミュートだけにし、ほかは「スマホから確認付きで操作します」と表示する(screens/device.js の renderPc)。TV から API-10 は呼ばない |

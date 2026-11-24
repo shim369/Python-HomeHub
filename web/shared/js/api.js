@@ -39,6 +39,8 @@ export class ApiError extends Error {
  * @param {function} [options.EventSource] EventSource の代わり(テスト用)。null なら SSE を使わない
  * @param {object} [options.timers] setInterval・clearInterval の代わり(テスト用)
  * @param {string} [options.base] API の場所
+ * @param {function(): (string|null)} [options.getToken] ペアリングのトークン(スマホ。5.4)
+ * @param {function(ApiError)} [options.onUnauthorized] 401 が返ったとき(接続が解除された。8.1)
  */
 export function createApi(options) {
 	var opts = options || {};
@@ -47,9 +49,17 @@ export function createApi(options) {
 	var timers = opts.timers || window;
 	var base = opts.base || API_BASE;
 
+	function token() {
+		return opts.getToken ? opts.getToken() : null;
+	}
+
 	/** API を呼び、成功なら JSON を返す。失敗なら ApiError を投げる */
 	async function request(method, path, body) {
 		var init = { method: method, headers: { Accept: "application/json" } };
+		var t = token();
+		if (t) {
+			init.headers.Authorization = "Bearer " + t; // 5.4
+		}
 		if (body !== undefined) {
 			init.headers["Content-Type"] = "application/json";
 			init.body = JSON.stringify(body);
@@ -68,12 +78,11 @@ export function createApi(options) {
 		}
 		if (!res.ok) {
 			var err = data && data.error ? data.error : {};
-			throw new ApiError(
-				res.status,
-				err.code || "INTERNAL_ERROR",
-				err.message || "request failed",
-				err.details,
-			);
+			var error = new ApiError(res.status, err.code || "INTERNAL_ERROR", err.message || "request failed", err.details);
+			if (res.status === 401 && opts.onUnauthorized) {
+				opts.onUnauthorized(error);
+			}
+			throw error;
 		}
 		return data;
 	}
@@ -103,7 +112,9 @@ export function createApi(options) {
 				},
 			};
 		}
-		var source = new EventSourceClass(base + "/events");
+		// SSE はヘッダーを付けられないので、トークンはクエリで渡す(5.4)
+		var t = token();
+		var source = new EventSourceClass(base + "/events" + (t ? "?token=" + encodeURIComponent(t) : ""));
 		var disconnected = false;
 		EVENT_TYPES.forEach(function (type) {
 			source.addEventListener(type, function (event) {
@@ -183,6 +194,33 @@ export function createApi(options) {
 		/** API-13 死活監視 */
 		health: function () {
 			return request("GET", "/health");
+		},
+		/** API-10 コマンドの実行(slide_next・app_launch・sleep など) */
+		runCommand: function (deviceId, command, params) {
+			return request("POST", "/devices/" + encodeURIComponent(deviceId) + "/commands", {
+				command: command,
+				params: params || {},
+			});
+		},
+		/** API-14 起動を許可したアプリの一覧 */
+		getApps: function (deviceId) {
+			return request("GET", "/devices/" + encodeURIComponent(deviceId) + "/apps");
+		},
+		/** API-15 ペアリング用 PIN の発行(PC 自身からのみ) */
+		issuePin: function () {
+			return request("POST", "/pairing/pin");
+		},
+		/** API-16 PIN を確認してトークンを受け取る */
+		pair: function (pin, name) {
+			return request("POST", "/pairing", { pin: pin, name: name || null });
+		},
+		/** API-17 接続中の端末の一覧 */
+		getPairedClients: function () {
+			return request("GET", "/pairing/clients");
+		},
+		/** API-18 端末の接続を解除 */
+		revokePairedClient: function (clientId) {
+			return request("DELETE", "/pairing/clients/" + encodeURIComponent(clientId));
 		},
 		openEvents: openEvents,
 	};

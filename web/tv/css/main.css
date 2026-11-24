@@ -1001,3 +1001,705 @@ svg {
 		animation: none !important;
 	}
 }
+
+/* =========================================================
+   SC-02〜08(ホームの上に開く画面・重ねて出す表示)
+   ========================================================= */
+
+/* hidden 属性を、display を指定した要素でも効かせる */
+.screen[hidden],
+.overlay[hidden],
+[data-focus][hidden] {
+	display: none;
+}
+
+/* ---------- SC-02〜05:ホームの上に開く画面(操作ガイドの上まで) ---------- */
+.screen {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 136px; /* 操作ガイドの上まで覆う(ホームの時計がのぞかないよう、上端から覆う) */
+	padding: 64px 96px 0;
+	overflow: hidden;
+	z-index: 5;
+	display: flex;
+	flex-direction: column;
+	gap: 36px;
+	background: var(--bg);
+	animation: screen-in 0.28s var(--ease) backwards;
+}
+
+@keyframes screen-in {
+	from {
+		opacity: 0;
+		transform: translateY(16px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+.screen__header {
+	display: flex;
+	align-items: center;
+	gap: 28px;
+}
+
+.screen__title {
+	margin: 0;
+	font-size: 48px;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+}
+
+.screen__sub {
+	margin: 6px 0 0;
+	font-size: 26px;
+	color: var(--text-2);
+}
+
+.tile--power {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+
+.tile--net {
+	background: var(--net);
+	color: var(--net-ink);
+}
+
+/* 操作の部品(ボタン・スイッチ・スライダー)の共通の見た目 */
+.control {
+	position: relative;
+	min-height: 96px;
+	padding: 24px 32px;
+	border-radius: var(--r-btn);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--line);
+	font-size: 26px;
+	font-weight: 700;
+	color: #e2dfd8;
+	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease;
+}
+
+.control--button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.control__label {
+	font-size: 24px;
+	font-weight: 500;
+	color: var(--text-2);
+}
+
+.control.is-disabled {
+	opacity: 0.45;
+}
+
+/* スイッチ(電源・ミュート・表示設定) */
+.switch,
+.setting {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 24px;
+}
+
+.switch__state,
+.setting__value {
+	padding: 6px 20px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.06);
+	color: var(--text-2);
+	font-family: var(--font-num);
+	font-size: 22px;
+	letter-spacing: 0.06em;
+}
+
+.switch.is-on .switch__state,
+.setting.is-on .setting__value,
+.mode.is-selected {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+
+/* スライダー(明るさ・音量)。←→ で値を変える(4.1) */
+.slider {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	text-align: left;
+}
+
+.slider__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+.slider__value {
+	font-size: 52px;
+	font-weight: 300;
+	line-height: 1;
+	color: var(--text);
+}
+
+.slider__unit {
+	margin-left: 4px;
+	font-size: 24px;
+	color: var(--text-2);
+}
+
+.slider__track {
+	position: relative;
+	display: block;
+	height: 10px;
+	border-radius: 5px;
+	background: rgba(255, 255, 255, 0.08);
+	overflow: hidden;
+}
+
+.slider__fill {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	background: var(--accent);
+	transform: scaleX(var(--value, 0));
+	transform-origin: left center;
+	transition: transform 0.2s var(--ease);
+}
+
+/* 家電ごとの並び(base.js の columns と同じ列の数) */
+.device-body {
+	display: grid;
+	gap: 20px;
+	max-width: 1100px;
+}
+
+.device-body--light,
+.device-body--pc,
+.device-body--doorbell,
+.device-body--offline {
+	grid-template-columns: 1fr;
+}
+
+.device-body--aircon {
+	grid-template-columns: repeat(4, 1fr);
+}
+
+.device-body--curtain {
+	grid-template-columns: repeat(3, 1fr);
+}
+
+.device-body [data-span="2"] {
+	grid-column: span 2;
+}
+
+.device-body [data-span="4"],
+.control-row--4,
+.temp-display {
+	grid-column: span 4;
+}
+
+.control-row--4 {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 20px;
+}
+
+.position-display {
+	grid-column: span 3;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 24px 32px;
+	border-radius: var(--r-btn);
+	background: var(--surface);
+}
+
+.temp-display {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	padding: 8px 8px 0;
+}
+
+.temp-display__target,
+.temp-display__current,
+.metrics__item,
+.doorbell-display {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.temp-display__value {
+	font-size: 72px;
+	font-weight: 300;
+	line-height: 1;
+}
+
+.temp-display__current .num {
+	font-size: 34px;
+	font-weight: 300;
+}
+
+.temp-button {
+	font-family: var(--font-num);
+	font-size: 44px;
+	font-weight: 300;
+}
+
+.metrics {
+	display: flex;
+	gap: 64px;
+	padding: 8px;
+}
+
+.metrics__value,
+.doorbell-display__value {
+	font-size: 44px;
+	font-weight: 300;
+}
+
+.device-note,
+.list-empty {
+	margin: 0;
+	font-size: 22px;
+	color: var(--text-3);
+}
+
+.history-box {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.history {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font-size: 26px;
+}
+
+.history__empty {
+	color: var(--text-3);
+}
+
+.device-offline {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	font-size: 30px;
+}
+
+.device-offline__icon,
+.offline__icon {
+	width: 56px;
+	height: 56px;
+	fill: none;
+	stroke: var(--alert);
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* ---------- 一覧(SC-03 シーン・SC-04 通知) ---------- */
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 1300px;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.list-item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	min-height: 96px;
+	padding: 20px 32px;
+	border-radius: var(--r-btn);
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px var(--line);
+	color: #e2dfd8;
+	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease;
+}
+
+.list-item__icon {
+	width: 36px;
+	height: 36px;
+	flex-shrink: 0;
+	fill: none;
+	stroke: var(--text-2);
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.list-item--scene .list-item__icon,
+.list-item__icon--alert {
+	stroke: var(--accent);
+}
+
+.list-item__body {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.list-item__title {
+	font-size: 26px;
+	font-weight: 700;
+}
+
+.list-item__text {
+	font-size: 22px;
+	color: var(--text-2);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.list-item:not(.is-unread) .list-item__title {
+	font-weight: 500;
+	color: var(--text-2);
+}
+
+.unread-dot {
+	margin-left: auto;
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: var(--alert);
+}
+
+/* ---------- SC-05 設定 ---------- */
+.settings-columns {
+	display: flex;
+	gap: 48px;
+	min-height: 0;
+}
+
+.settings-grid {
+	flex: 0 0 1000px;
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 16px 20px;
+	align-content: start;
+}
+
+.settings-grid .control {
+	min-height: 80px;
+	padding: 18px 28px;
+}
+
+.settings-side {
+	flex: 1;
+	min-width: 0;
+	padding-top: 52px;
+}
+
+.settings__heading {
+	grid-column: span 2;
+	margin: 12px 0 0;
+	font-size: 22px;
+	font-weight: 500;
+	color: var(--text-3);
+	letter-spacing: 0.12em;
+}
+
+.settings-grid [data-span="2"],
+.settings-grid .pin,
+.settings-grid .list-empty {
+	grid-column: span 2;
+}
+
+.pin {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 28px 32px;
+	border-radius: var(--r-card);
+	background: var(--warm-bg);
+	box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.pin p {
+	margin: 0;
+}
+
+.pin__label,
+.pin__rest {
+	font-size: 22px;
+	color: var(--text-2);
+}
+
+.pin__url {
+	font-size: 26px;
+	color: var(--accent);
+}
+
+.pin__code {
+	font-size: 88px;
+	font-weight: 300;
+	letter-spacing: 0.12em;
+	line-height: 1.1;
+}
+
+/* ---------- 重ねて出す表示(SC-06〜08) ---------- */
+.overlay {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 20;
+}
+
+/* SC-06 確認ダイアログ:背景を暗くし、中央に出す */
+.overlay--dialog {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(5, 6, 8, 0.72);
+}
+
+.dialog__box {
+	width: 960px;
+	padding: 48px 56px;
+	border-radius: var(--r-card);
+	background: #181b22;
+	box-shadow: inset 0 0 0 1px var(--line-2), 0 40px 120px rgba(0, 0, 0, 0.6);
+	animation: screen-in 0.28s var(--ease) backwards;
+}
+
+.dialog__title {
+	margin: 0;
+	font-size: 40px;
+	font-weight: 700;
+}
+
+.dialog__lines {
+	margin: 24px 0 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font-size: 24px;
+	color: var(--text-2);
+}
+
+.dialog__buttons {
+	margin-top: 40px;
+	display: flex;
+	gap: 20px;
+}
+
+.dialog__button {
+	flex: 1;
+	min-height: 88px;
+	border-radius: var(--r-btn);
+	background: var(--surface-2);
+	box-shadow: inset 0 0 0 1px var(--line-2);
+	font-size: 28px;
+	font-weight: 700;
+	text-align: center;
+	transition: transform 0.28s var(--ease), box-shadow 0.28s ease;
+}
+
+.dialog__button--yes {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+
+/* SC-07 割り込み通知:画面右上 */
+.overlay--alert {
+	bottom: auto;
+	left: auto;
+	top: 64px;
+	right: 96px;
+}
+
+.alert__box {
+	width: 560px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 32px 36px;
+	border-radius: var(--r-card);
+	background: var(--warm-bg-2);
+	box-shadow: inset 0 0 0 1.5px rgba(255, 181, 71, 0.5), 0 34px 90px rgba(0, 0, 0, 0.6);
+	animation: screen-in 0.28s var(--ease) backwards;
+}
+
+.alert__head {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.alert__icon {
+	width: 36px;
+	height: 36px;
+	fill: none;
+	stroke: var(--accent);
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.alert__label,
+.alert__time {
+	margin: 0;
+	font-size: 22px;
+	color: var(--text-2);
+}
+
+.alert__message {
+	margin: 0;
+	font-size: 34px;
+	font-weight: 700;
+}
+
+.alert__close,
+.offline__retry {
+	align-self: flex-start;
+	min-width: 200px;
+	min-height: 72px;
+	margin-top: 8px;
+	padding: 0 32px;
+	border-radius: var(--r-btn);
+	background: var(--text);
+	color: var(--bg);
+	font-size: 26px;
+	font-weight: 700;
+	text-align: center;
+	transition: transform 0.28s var(--ease), box-shadow 0.28s ease;
+}
+
+/* SC-08 接続エラー:全画面 */
+.overlay--offline {
+	z-index: 30;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--bg);
+}
+
+.offline__box {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	text-align: center;
+}
+
+.offline__box .offline__retry {
+	align-self: center;
+}
+
+.offline__title {
+	margin: 0;
+	font-size: 48px;
+	font-weight: 700;
+}
+
+.offline__text {
+	margin: 0;
+	font-size: 26px;
+	color: var(--text-2);
+}
+
+/* トースト(8.1)は重ねて出す表示よりも上 */
+.toast {
+	z-index: 40;
+}
+
+/* ---------- SC-02〜08 のフォーカス(4.4。ホームと同じ見せ方) ---------- */
+.control.is-focused,
+.control:focus,
+.list-item.is-focused,
+.list-item:focus,
+.dialog__button.is-focused,
+.dialog__button:focus,
+.alert__close.is-focused,
+.alert__close:focus,
+.offline__retry.is-focused,
+.offline__retry:focus {
+	z-index: 2;
+	transform: scale(1.03);
+	box-shadow:
+		0 0 0 4px var(--text),
+		0 0 0 14px rgba(244, 241, 234, 0.1),
+		0 34px 80px rgba(0, 0, 0, 0.6);
+}
+
+.control.is-focused,
+.list-item.is-focused {
+	background: var(--surface-2);
+}
+
+/* ---------- 表示設定(8.3。SC-05 で切り替え、<html> のクラスで当てる) ---------- */
+
+/* 文字サイズ「大」:主な文字を約1.2倍にする */
+.font-large .card__name,
+.font-large .scene__name,
+.font-large .list-item__title {
+	font-size: 36px;
+}
+
+.font-large .card__room,
+.font-large .metric__label,
+.font-large .weather__sub,
+.font-large .summary,
+.font-large .list-item__text,
+.font-large .control__label,
+.font-large .hintbar,
+.font-large .scene__desc {
+	font-size: 26px;
+}
+
+.font-large .tab,
+.font-large .control,
+.font-large .alert__message {
+	font-size: 30px;
+}
+
+/* ハイコントラスト:文字と背景のコントラスト比 7:1 以上(4.5) */
+.high-contrast {
+	--bg: #000000;
+	--surface: #0a0a0a;
+	--surface-2: #1a1a1a;
+	--tile-off: #2a2a2a;
+	--line: rgba(255, 255, 255, 0.5);
+	--line-2: rgba(255, 255, 255, 0.7);
+	--text: #ffffff;
+	--text-2: #e6e6e6;
+	--text-3: #d0d0d0;
+	--warm-bg: #1a1200;
+	--warm-bg-2: #2a1e00;
+}
+
+/* 動きを減らす:アニメーションを使わない(4.4) */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+	transition: none !important;
+	animation: none !important;
+}
