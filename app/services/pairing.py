@@ -47,6 +47,13 @@ class PairingService:
         self._pin_expires_at: datetime | None = None
         self._failures = 0
 
+    def clear_pin(self) -> None:
+        """発行中の PIN を取り消す(開発用 API の reset から使う)。"""
+        with self._lock:
+            self._pin = None
+            self._pin_expires_at = None
+            self._failures = 0
+
     def issue_pin(self) -> tuple[str, datetime]:
         """6 桁の PIN を発行し、(PIN, 期限) を返す。前の PIN は使えなくなる。"""
         with self._lock:

@@ -91,3 +91,10 @@
 | Q-DEMO-02 | 5.4「demo モードではペアリングを省略」のとき、スマホ画面が demo かどうかを知る方法(API)がない | トークンなしで API-01 を呼び、401 でなければペアリングを省く(web/remote/js/main.js)。サーバを動かしている PC 自身のブラウザで開いたときも同じく省かれる |
 | Q-DEMO-03 | PC 以外(demo の公開先を含む)の TV 画面で「スマホを接続」を選ぶと API-15 が 403 になるが、8.1 に文言がない | 「スマホの接続は、サーバを動かしているPCの画面からだけ行えます」(web/tv/js/screens/settings.js) |
 | Q-DEMO-04 | 公開先ではプロキシ(HTTPS の終端)を通るため、そのままでは全員が同じ IP に見え、SEC-12・13 の IP ごとの上限が全員で共有される | コンテナでは uvicorn を --proxy-headers で起動し、X-Forwarded-For の IP を使う(Dockerfile) |
+
+## H. テスト
+
+| No | 内容 | 仮の実装 |
+| --- | --- | --- |
+| Q-IT-01 | 結合テストを1つのサーバで続けて流すとき、テストごとに初期状態に戻す方法が設計書にない | 開発用 API に `POST /api/v1/dev/reset` を足した(local のみ。家電・シーン・通知・表示設定・接続中の端末・PIN・回数制限を戻す)。開発用 API は SEC-12 の回数に数えない(app/routers/dev.py・app/security.py) |
+| Q-IT-02 | 10.4 は「localhost 以外からの PIN 発行が 403」とするが、トークンのないスマホからはミドルウェアが先に 401 を返す | そのままとした。トークンのない端末は 401、トークンを持つスマホからの PIN の発行は 403(tests/test_security.py・tests/e2e/08-security.spec.js) |

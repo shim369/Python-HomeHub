@@ -10,3 +10,7 @@ htmlcov/
 .ruff_cache/
 .DS_Store
 node_modules/
+
+# Playwright
+playwright-report/
+test-results/

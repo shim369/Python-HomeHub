@@ -85,6 +85,11 @@ class RateLimiter:
             hits.append(now)
             return True
 
+    def clear(self) -> None:
+        """数えた回数をすべて忘れる(開発用 API の reset から使う)。"""
+        with self._lock:
+            self._hits.clear()
+
     def check(self, key: str, message: str) -> None:
         """1 回数え、上限を超えていたら 429 RATE_LIMITED を投げる。"""
         if not self.hit(key):
@@ -136,8 +141,12 @@ def register_security(app: FastAPI, settings: Settings) -> None:
                 request.state.client = client
                 request.state.source = "remote"  # スマホからの操作
 
-        # SEC-12:更新系 API は IP ごとに 1 分で 120 回まで
-        is_update = path.startswith(API_PREFIX + "/") and request.method in UPDATE_METHODS
+        # SEC-12:更新系 API は IP ごとに 1 分で 120 回まで。開発用 API(local だけ)は数えない
+        is_update = (
+            path.startswith(API_PREFIX + "/")
+            and not path.startswith(API_PREFIX + "/dev/")
+            and request.method in UPDATE_METHODS
+        )
         if is_update and not update_limiter.hit(host or "unknown"):
             return reject(rate_limited("too many requests"))
 

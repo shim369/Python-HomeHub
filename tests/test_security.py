@@ -349,3 +349,50 @@ def test_cleanup_deletes_old_logs_and_revoked_clients(app, pc, phone):
     assert cleanup(factory, revoked_at + timedelta(days=29)) == (0, 0)
     assert cleanup(factory, revoked_at + timedelta(days=31)) == (1, 1)
     assert clock() is not None
+
+
+class TestDevReset:
+    def test_reset_returns_everything_to_initial(self, app):
+        """開発用 API の reset で、家電・設定・端末・PIN・回数制限が初期状態に戻る(Q-IT-01)。"""
+        with TestClient(app, client=PC) as client:
+            client.patch("/api/v1/devices/light-living/state", json={"power": True})
+            client.put(
+                "/api/v1/settings",
+                json={"font_size": "large", "high_contrast": True, "reduce_motion": True},
+            )
+            pin = client.post("/api/v1/pairing/pin").json()["pin"]
+            client.post("/api/v1/pairing", json={"pin": pin, "name": "x"})
+            for _ in range(3):
+                client.post("/api/v1/devices/pc-study/commands", json={"command": "sleep"})
+            assert (
+                client.post(
+                    "/api/v1/devices/pc-study/commands", json={"command": "sleep"}
+                ).status_code
+                == 429
+            )
+
+            assert client.post("/api/v1/dev/reset").status_code == 204
+
+            assert client.get("/api/v1/devices/light-living").json()["state"]["power"] is False
+            assert client.get("/api/v1/settings").json()["font_size"] == "standard"
+            assert client.get("/api/v1/pairing/clients").json() == []
+            # PIN は取り消されている
+            assert client.post("/api/v1/pairing", json={"pin": pin}).status_code == 422
+            res = client.post("/api/v1/devices/pc-study/commands", json={"command": "sleep"})
+            assert res.status_code == 202
+
+
+def test_dev_api_is_not_rate_limited(app):
+    """開発用 API は SEC-12 の回数に数えない(結合テストの前準備が止まらないように)。"""
+    app.state.update_limiter._limit = 1
+    with TestClient(app, client=PC) as client:
+        assert client.post("/api/v1/dev/reset").status_code == 204
+        assert client.post("/api/v1/dev/reset").status_code == 204
+        assert (
+            client.patch("/api/v1/devices/light-living/state", json={"power": True}).status_code
+            == 200
+        )
+        assert (
+            client.patch("/api/v1/devices/light-living/state", json={"power": False}).status_code
+            == 429
+        )
