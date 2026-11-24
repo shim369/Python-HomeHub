@@ -77,10 +77,19 @@ def test_tv_fonts_are_served():
 
 
 def test_remote_page_is_served():
-    """/remote/ で「準備中」の仮ページが返る。"""
-    res = make_client().get("/remote/")
+    """/remote/ でスマホ画面(SC-09・SC-10)と、その CSS・JavaScript・manifest・アイコンが配信される。"""
+    client = make_client()
+    res = client.get("/remote/")
     assert res.status_code == 200
-    assert "準備中" in res.text
+    assert 'id="pair"' in res.text
+    for path in (
+        "/remote/css/remote.css",
+        "/remote/js/main.js",
+        "/remote/manifest.webmanifest",
+        "/remote/icon.png",
+        "/shared/js/dom.js",
+    ):
+        assert client.get(path).status_code == 200
 
 
 def test_docs_available_in_local_mode():
