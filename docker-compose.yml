@@ -22,6 +22,9 @@ services:
 
   app:
     build: .
+    # Docker Desktop の ▶ で起動したときは depends_on の待ち合わせが効かないことがあり、
+    # Oracle の準備前に DB の作成で失敗して止まる。そのときは自動でやり直す
+    restart: on-failure
     depends_on:
       oracle:
         condition: service_healthy
