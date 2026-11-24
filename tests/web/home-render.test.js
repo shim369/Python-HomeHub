@@ -35,6 +35,7 @@ describe("家電の表示上の状態(3.3・8.1・8.3)", () => {
 		["カーテン 動作中", device("curtain-bedroom", { state: { position: 40, moving: true } }), "power", "動作中"],
 		["ドアホン", device("doorbell-living"), "idle", "待機中"],
 		["PC オンライン", device("pc-study"), "net", "オンライン"],
+		["PC ネットワーク切断(#51)", device("pc-study", { state: { network: false } }), "idle", "ネットワーク切断"],
 		["オフライン", device("light-living", { online: false, state: { power: true } }), "idle", "オフライン"],
 	])("%s", (_name, d, mode, label) => {
 		const st = statusOf(d);

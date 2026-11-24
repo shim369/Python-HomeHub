@@ -256,8 +256,10 @@ export function createPcTab(doc, deps) {
 		}
 		var st = d.state;
 		refs.name.textContent = d.name;
-		refs.status.textContent = d.online ? "接続中" : "接続できません";
-		refs.status.className = "pc__status" + (d.online ? " is-online" : " is-offline");
+		// ネットワークが切れていても、サーバは Mac の上で動くので操作はできる(#51)
+		var cut = d.online && st.network === false;
+		refs.status.textContent = !d.online ? "接続できません" : cut ? "ネットワーク切断" : "接続中";
+		refs.status.className = "pc__status" + (!d.online || cut ? " is-offline" : " is-online");
 		refs.cpu.textContent = fmt1(st.cpu_percent) + "%";
 		refs.memory.textContent = fmt1(st.memory_percent) + "%";
 		refs.cpuBar.style.setProperty("--value", String(st.cpu_percent / 100));

@@ -307,6 +307,15 @@ describe("SC-09 PC タブ", () => {
 		expect(message.error).toHaveBeenCalledWith(err, "書斎のPC");
 	});
 
+	it("Mac がネットワークにつながっていなければ「ネットワーク切断」。操作はできる(#51)", () => {
+		const { root } = setup();
+		store.applyDeviceState({ id: "pc-study", state: { network: false } });
+		expect(root.querySelector(".pc__status").textContent).toBe("ネットワーク切断");
+		expect(root.querySelector(".toggle").disabled).toBe(false);
+		store.applyDeviceState({ id: "pc-study", state: { network: true } });
+		expect(root.querySelector(".pc__status").textContent).toBe("接続中");
+	});
+
 	it("オフラインなら操作できない表示にする", () => {
 		const { root } = setup();
 		store.applyDeviceState({ id: "pc-study", state: {}, online: false });

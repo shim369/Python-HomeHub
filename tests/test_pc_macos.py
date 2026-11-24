@@ -8,7 +8,7 @@ from concurrent.futures import Future
 
 import pytest
 
-from app.drivers.pc_macos import PcMacDriver, parse_volume_settings
+from app.drivers.pc_macos import PcMacDriver, network_connected, parse_volume_settings
 from app.errors import AppError
 from tests.conftest import FakeClock
 
@@ -36,6 +36,7 @@ class ImmediateExecutor:
 def make_driver(
     trusted=True,
     volume_text="output volume:55, input volume:50, alert volume:100, output muted:true",
+    network=True,
 ):
     """呼び出しを記録する差し替えを使ったドライバ。"""
     calls = []
@@ -53,6 +54,7 @@ def make_driver(
         keypress=lambda key: calls.append(("key", key)),
         metrics=lambda: (12.34, 63.06),
         trusted=lambda: trusted,
+        network=lambda: network,
         executor=ImmediateExecutor(),
         sleep=lambda sec: calls.append(("sleep", sec)),
     )
@@ -100,6 +102,7 @@ def test_tick_reads_metrics_and_volume_every_2_seconds():
         "memory_percent": 63.1,
         "volume": 55,
         "muted": True,
+        "network": True,
     }
     clock.advance(1)
     assert driver.tick(clock()) == {}
@@ -111,7 +114,11 @@ def test_tick_reads_metrics_and_volume_every_2_seconds():
 def test_tick_survives_volume_read_failure():
     """音量が読めなくても CPU・メモリは返す。"""
     driver, _ = make_driver(volume_text="broken")
-    assert driver.tick(FakeClock()()) == {"cpu_percent": 12.3, "memory_percent": 63.1}
+    assert driver.tick(FakeClock()()) == {
+        "cpu_percent": 12.3,
+        "memory_percent": 63.1,
+        "network": True,
+    }
 
 
 @pytest.mark.parametrize(
@@ -161,8 +168,71 @@ def test_os_failure_is_pc_control_unavailable():
         raise RuntimeError("osascript failed")
 
     driver = PcMacDriver(
-        "pc", STATE, runner=failing, trusted=lambda: True, executor=ImmediateExecutor()
+        "pc",
+        STATE,
+        runner=failing,
+        trusted=lambda: True,
+        network=lambda: True,
+        executor=ImmediateExecutor(),
     )
     with pytest.raises(AppError) as e:
         driver.apply({"volume": 10})
     assert e.value.code == "PC_CONTROL_UNAVAILABLE"
+
+
+def test_tick_reports_network_disconnected():
+    """ネットワークにつながっていなければ network=False(#51)。"""
+    driver, _ = make_driver(network=False)
+    assert driver.tick(FakeClock()())["network"] is False
+
+
+def test_network_is_read_only():
+    """network は読み取りのみ(7.1)。"""
+    driver, _ = make_driver()
+    with pytest.raises(AppError):
+        driver.apply({"network": False})
+
+
+class _Addr:
+    def __init__(self, family, address):
+        self.family = family
+        self.address = address
+
+
+class _Stat:
+    def __init__(self, isup):
+        self.isup = isup
+
+
+@pytest.mark.parametrize(
+    ("addrs", "stats", "expected"),
+    [
+        # Wi-Fi(en0)がつながって IPv4 を持つ
+        ({"lo0": ["127.0.0.1"], "en0": ["192.168.0.80"]}, {"lo0": True, "en0": True}, True),
+        # 有線(en5)でもよい
+        ({"en0": [], "en5": ["10.0.0.3"]}, {"en0": True, "en5": True}, True),
+        # Wi-Fi を切った:en0 に IPv4 がない。Docker・VPN の仮想インターフェースは見ない
+        (
+            {"lo0": ["127.0.0.1"], "en0": [], "bridge100": ["192.168.64.1"], "utun3": ["10.8.0.2"]},
+            {"lo0": True, "en0": True, "bridge100": True, "utun3": True},
+            False,
+        ),
+        # 自動で振られる 169.254.x.x だけなら、つながっていないとみなす
+        ({"en0": ["169.254.10.1"]}, {"en0": True}, False),
+        # インターフェースが落ちている
+        ({"en0": ["192.168.0.80"]}, {"en0": False}, False),
+    ],
+)
+def test_network_connected(monkeypatch, addrs, stats, expected):
+    """en で始まるインターフェースが、つながっていて IPv4 を持つかで判定する(7.5)。"""
+    import socket
+
+    import psutil
+
+    monkeypatch.setattr(
+        psutil,
+        "net_if_addrs",
+        lambda: {n: [_Addr(socket.AF_INET, a) for a in v] for n, v in addrs.items()},
+    )
+    monkeypatch.setattr(psutil, "net_if_stats", lambda: {n: _Stat(u) for n, u in stats.items()})
+    assert network_connected() is expected

@@ -2,6 +2,7 @@
 
 - 音量とミュートは値だけを保持する
 - CPU・メモリは一定の範囲でゆらがせる(取得間隔は 7.5 の実機と同じ2秒)
+- ネットワークは常につながっている(network=true。Issue #51)
 - コマンドは受け付けるだけで何もしない(履歴への記録は API-10 を作るときに DeviceService で行う)
 """
 
@@ -40,9 +41,9 @@ class PcSimulatedDriver(DeviceDriver):
 
     def apply(self, changes: dict[str, Any]) -> dict[str, Any]:
         """音量・ミュートを変える。CPU・メモリは読み取りのみなので 400 にする。"""
-        # cpu_percent・memory_percent は読み取りのみ(7.1)
-        if {"cpu_percent", "memory_percent"} & changes.keys():
-            raise validation_error("cpu_percent and memory_percent are read-only")
+        # cpu_percent・memory_percent・network は読み取りのみ(7.1)
+        if {"cpu_percent", "memory_percent", "network"} & changes.keys():
+            raise validation_error("cpu_percent, memory_percent and network are read-only")
         return self._update(changes)
 
     def tick(self, now: datetime) -> dict[str, Any]:
@@ -54,6 +55,7 @@ class PcSimulatedDriver(DeviceDriver):
             {
                 "cpu_percent": round(self._rng.uniform(*CPU_RANGE), 1),
                 "memory_percent": round(self._rng.uniform(*MEMORY_RANGE), 1),
+                "network": True,
             }
         )
 

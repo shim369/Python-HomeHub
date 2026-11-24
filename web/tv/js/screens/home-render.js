@@ -91,6 +91,10 @@ export function statusOf(device) {
 			return { mode: open ? "power" : "idle", label: label, offline: false };
 		}
 		case "pc":
+			// Mac がネットワークにつながっていなければ灰色で「ネットワーク切断」(操作はできる。#51)
+			if (s.network === false) {
+				return { mode: "idle", label: "ネットワーク切断", offline: false };
+			}
 			return { mode: "net", label: "オンライン", offline: false };
 		default:
 			return { mode: "idle", label: "待機中", offline: false };

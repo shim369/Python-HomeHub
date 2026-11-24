@@ -7,9 +7,11 @@
 | アプリ起動 | open -a APP_NAME(APP_SHORTCUTS にあるものだけ。shell=False。SEC-04) |
 | スリープ | pmset sleepnow(202 を返してから 1 秒後) |
 | CPU・メモリ | psutil |
+| ネットワークの接続 | psutil(en で始まるインターフェースが IPv4 を持つか。#51) |
 
 - PC への操作は専用のスレッド 1 本で順番に行う(同時に操作しても結果が混ざらない)
-- CPU・メモリ・音量は 2 秒ごとに取得し、変化があれば DeviceService が SSE で知らせる
+- CPU・メモリ・音量・ネットワークの接続は 2 秒ごとに取得し、変化があれば
+  DeviceService が SSE で知らせる
 - アクセシビリティの許可がないとキー送信が効かないので、起動時に確かめ、なければ slide を
   capabilities から外してログに手順を出す
 - 外部コマンド・キー送信・メトリクス取得は差し替えられる(テストでは実際に動かさない。9.1)
@@ -27,6 +29,9 @@ from typing import Any
 
 from app.drivers.base import DeviceDriver
 from app.errors import pc_control_unavailable, validation_error
+
+# 読み取りのみの項目(7.1)
+READ_ONLY = {"cpu_percent", "memory_percent", "network"}
 
 logger = logging.getLogger("app.drivers.pc_macos")
 
@@ -62,6 +67,27 @@ def read_metrics() -> tuple[float, float]:
     return float(psutil.cpu_percent(interval=None)), float(psutil.virtual_memory().percent)
 
 
+def network_connected() -> bool:
+    """Mac が Wi-Fi か有線でネットワークにつながっているか(7.5)。
+
+    名前が en で始まるインターフェース(Wi-Fi・有線)のどれかが、つながっていて IPv4 アドレスを
+    持っていれば True。自動で振られる 169.254.x.x は数えない。Docker・VPN などの仮想の
+    インターフェース(bridge・utun など)は見ない。
+    """
+    import socket
+
+    import psutil
+
+    stats = psutil.net_if_stats()
+    for name, addrs in psutil.net_if_addrs().items():
+        if not name.startswith("en") or not (name in stats and stats[name].isup):
+            continue
+        for a in addrs:
+            if a.family == socket.AF_INET and not a.address.startswith("169.254."):
+                return True
+    return False
+
+
 def accessibility_trusted() -> bool:
     """このプロセス(を起動したアプリ)にアクセシビリティの許可があるか。"""
     try:
@@ -95,6 +121,7 @@ class PcMacDriver(DeviceDriver):
         keypress: Callable[[str], None] = press_key,
         metrics: Callable[[], tuple[float, float]] = read_metrics,
         trusted: Callable[[], bool] = accessibility_trusted,
+        network: Callable[[], bool] = network_connected,
         executor: concurrent.futures.Executor | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ):
@@ -103,6 +130,7 @@ class PcMacDriver(DeviceDriver):
         self._runner = runner
         self._keypress = keypress
         self._metrics = metrics
+        self._network = network
         self._sleep = sleep
         self._executor = executor or concurrent.futures.ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="pc-control"
@@ -133,9 +161,9 @@ class PcMacDriver(DeviceDriver):
             raise pc_control_unavailable("failed to control the pc") from None
 
     def apply(self, changes: dict[str, Any]) -> dict[str, Any]:
-        """音量・ミュートを Mac に反映し、変わった項目を返す。CPU・メモリは読み取りのみ。"""
-        if {"cpu_percent", "memory_percent"} & changes.keys():
-            raise validation_error("cpu_percent and memory_percent are read-only")
+        """音量・ミュートを Mac に反映し、変わった項目を返す。READ_ONLY の項目は変えられない。"""
+        if READ_ONLY & changes.keys():
+            raise validation_error("cpu_percent, memory_percent and network are read-only")
         if "volume" in changes:
             volume = int(changes["volume"])
             self._call(
@@ -149,7 +177,10 @@ class PcMacDriver(DeviceDriver):
         return self._update(changes)
 
     def tick(self, now: datetime) -> dict[str, Any]:
-        """2秒ごとに CPU・メモリ・音量を取得する(Mac 側で直接変えた音量もここで反映)。"""
+        """2秒ごとに CPU・メモリ・音量・ネットワークの接続を取得する。
+
+        Mac 側で直接変えた音量も、ここで画面に反映される。
+        """
         if self._last_metrics_at is not None and now - self._last_metrics_at < METRICS_INTERVAL:
             return {}
         self._last_metrics_at = now
@@ -166,6 +197,10 @@ class PcMacDriver(DeviceDriver):
             values.update(volume=volume, muted=muted)
         except Exception as e:
             logger.warning("failed to read volume: %s", type(e).__name__)
+        try:
+            values["network"] = bool(self._network())
+        except Exception as e:  # pragma: no cover - psutil が失敗することはまれ
+            logger.warning("failed to read network: %s", type(e).__name__)
         return self._update(values)
 
     def run_command(self, command: str, params: dict[str, Any]) -> None:
