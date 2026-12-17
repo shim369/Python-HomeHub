@@ -478,8 +478,8 @@ svg {
 /* ---------- 家電カード ---------- */
 .grid {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	grid-auto-rows: 336px;
+	grid-template-columns: repeat(2, minmax(0, 1fr)); /* 2列×2行(3.3) */
+	grid-auto-rows: 368px;
 	gap: 28px;
 }
 
@@ -488,7 +488,7 @@ svg {
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	padding: 32px 32px 30px;
+	padding: 34px 40px 34px;
 	border-radius: var(--r-card);
 	background: var(--surface);
 	box-shadow: inset 0 0 0 1px var(--line);
@@ -544,19 +544,21 @@ svg {
 }
 
 .card__name {
-	font-size: 32px;
+	line-height: 1.3;
+	font-size: 36px;
 	font-weight: 700;
 }
 
 .card__room {
-	font-size: 22px;
+	line-height: 1.3;
+	font-size: 24px;
 	color: var(--text-2);
 }
 
 /* アイコンタイル */
 .tile {
-	width: 76px;
-	height: 76px;
+	width: 80px;
+	height: 80px;
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
@@ -568,8 +570,8 @@ svg {
 }
 
 .tile svg {
-	width: 36px;
-	height: 36px;
+	width: 38px;
+	height: 38px;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.8;
@@ -626,7 +628,7 @@ svg {
 }
 
 .metric__value {
-	font-size: 52px;
+	font-size: 64px;
 	font-weight: 300;
 	line-height: 1;
 }
@@ -1536,13 +1538,19 @@ svg {
 /* ---------- 表示設定(8.3。SC-05 で切り替え、<html> のクラスで当てる) ---------- */
 
 /* 文字サイズ「大」:主な文字を約1.2倍にする */
-.font-large .card__name,
+.font-large .card__name {
+	font-size: 42px;
+}
+
 .font-large .scene__name,
 .font-large .list-item__title {
 	font-size: 36px;
 }
 
-.font-large .card__room,
+.font-large .card__room {
+	font-size: 28px;
+}
+
 .font-large .metric__label,
 .font-large .weather__sub,
 .font-large .summary,

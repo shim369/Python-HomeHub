@@ -2,10 +2,13 @@
  * SC-09 スマホリモコン(設計書 3.5)。
  *
  * 部屋ごとに家電を並べ、電源の ON/OFF だけを操作できる(電源のある照明・エアコン)。細かい操作は TV で行う。
- * 下にシーンのボタンを並べる(API-06)。
+ * 下にシーンのボタンを並べる(API-06)。上に稼働中の台数を出す。
+ * 家電の状態が変わったときは、その家電の行だけを書き換える。要素を作り直さないので、押している途中の
+ * ボタンが消えず、スイッチの動きも途切れない。
  * 操作は画面を先に変え(楽観的更新)、失敗したら元に戻して画面下部に理由を出す(8.1)。
  */
 
+import { icon, isActive, SCENE_UI } from "../../shared/js/looks.js";
 import { append, button, clear, el, feedback } from "./ui.js";
 
 /** 家電の状態を短い文字にする */
@@ -26,6 +29,18 @@ export function statusText(device) {
 	}
 }
 
+/** 細いバーで表す割合(0〜1)。点いている照明の明るさと、カーテンの開き具合。バーを出さないときは null */
+export function levelOf(device) {
+	var s = device.state || {};
+	if (!device.online) {
+		return null;
+	}
+	if (device.type === "light") {
+		return s.power ? s.brightness / 100 : null;
+	}
+	return device.type === "curtain" ? s.position / 100 : null;
+}
+
 /**
  * 家電とシーンの一覧を作る。
  * @param {Document} doc
@@ -39,6 +54,8 @@ export function createDevicesPanel(doc, deps) {
 	var api = deps.api;
 	var store = deps.store;
 	var root = doc.getElementById("devices");
+	var summary = doc.getElementById("summary");
+	var rows = {}; // 家電 ID → その行を今の状態に書き換える関数
 
 	function togglePower(device, target) {
 		var next = !device.state.power;
@@ -68,27 +85,67 @@ export function createDevicesPanel(doc, deps) {
 		);
 	}
 
+	/** 家電1つの行を作る。中身は rows[id] で書き換える */
 	function deviceRow(d) {
-		var hasPower = d.state && "power" in d.state;
-		var row = append(el(doc, "li", "device" + (d.online ? "" : " is-offline")), [
-			append(el(doc, "div", "device__body"), [el(doc, "span", "device__name", d.name), el(doc, "span", "device__status", statusText(d))]),
+		var status = el(doc, "span", "device__status");
+		var fill = el(doc, "span", "level__fill");
+		var level = append(el(doc, "span", "level"), [fill]);
+		var row = append(el(doc, "li", "device"), [
+			append(el(doc, "span", "device__icon"), [icon(doc, d.type)]),
+			append(el(doc, "div", "device__body"), [el(doc, "span", "device__name", d.name), status, level]),
 		]);
-		if (hasPower) {
-			var b = button(doc, "power" + (d.state.power ? " is-on" : ""), d.state.power ? "ON" : "OFF");
-			b.setAttribute("aria-pressed", String(Boolean(d.state.power)));
-			b.setAttribute("aria-label", d.name + "の電源");
-			b.disabled = !d.online;
-			b.addEventListener("click", function () {
-				togglePower(d, b);
+		var power = null;
+		if (d.state && "power" in d.state) {
+			power = button(doc, "power");
+			power.setAttribute("aria-label", d.name + "の電源");
+			power.addEventListener("click", function () {
+				togglePower(d, power);
 			});
-			row.appendChild(b);
+			row.appendChild(power);
 		}
+
+		rows[d.id] = function () {
+			var ratio = levelOf(d);
+			row.classList.toggle("is-offline", !d.online);
+			row.classList.toggle("is-active", isActive(d));
+			status.textContent = statusText(d);
+			level.hidden = ratio === null;
+			if (ratio !== null) {
+				fill.style.setProperty("--value", String(ratio));
+			}
+			if (power) {
+				power.setAttribute("aria-pressed", String(Boolean(d.state.power)));
+				power.disabled = !d.online;
+			}
+		};
+		rows[d.id]();
 		return row;
+	}
+
+	function sceneButton(scene) {
+		var look = SCENE_UI[scene.id] || { icon: "play", desc: "" };
+		var b = append(button(doc, "scene-button"), [
+			icon(doc, look.icon),
+			el(doc, "span", "scene-button__name", scene.name),
+			look.desc ? el(doc, "span", "scene-button__desc", look.desc) : null,
+		]);
+		b.addEventListener("click", function () {
+			runScene(scene, b);
+		});
+		return b;
+	}
+
+	/** 「4台中1台が稼働中」(数え方は 3.3 と同じ) */
+	function renderSummary() {
+		var list = store.get().devices;
+		summary.textContent = list.length ? list.length + "台中" + list.filter(isActive).length + "台が稼働中" : "";
 	}
 
 	function render() {
 		var state = store.get();
 		clear(root);
+		rows = {};
+		renderSummary();
 		state.rooms.forEach(function (room) {
 			var list = state.devices.filter(function (d) {
 				return d.room_id === room.id;
@@ -100,19 +157,21 @@ export function createDevicesPanel(doc, deps) {
 				append(el(doc, "section", "panel"), [el(doc, "h2", "panel__title", room.name), append(el(doc, "ul", "devices"), list.map(deviceRow))]),
 			);
 		});
-		var scenes = el(doc, "div", "scenes");
-		state.scenes.forEach(function (scene) {
-			var b = button(doc, "scene-button", scene.name);
-			b.addEventListener("click", function () {
-				runScene(scene, b);
-			});
-			scenes.appendChild(b);
-		});
-		root.appendChild(append(el(doc, "section", "panel"), [el(doc, "h2", "panel__title", "シーン"), scenes]));
+		if (state.scenes.length) {
+			root.appendChild(
+				append(el(doc, "section", "panel panel--scenes"), [
+					el(doc, "h2", "panel__title", "シーン"),
+					append(el(doc, "div", "scenes"), state.scenes.map(sceneButton)),
+				]),
+			);
+		}
 	}
 
-	store.subscribe(function (change) {
-		if (change === "device" || change === "devices" || change === "rooms" || change === "scenes") {
+	store.subscribe(function (change, payload) {
+		if (change === "device" && rows[payload.id]) {
+			rows[payload.id]();
+			renderSummary();
+		} else if (change === "devices" || change === "rooms" || change === "scenes") {
 			render();
 		}
 	});

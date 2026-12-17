@@ -223,11 +223,37 @@ describe("SC-09 家電とシーン", () => {
 		expect(message.error).toHaveBeenCalledWith(err, "寝室のカーテン");
 	});
 
-	it("家電の状態が変わったら描き直す", () => {
+	it("家電の状態が変わったら、その行だけを書き換える(ボタンは作り直さない)", () => {
 		const { root } = setup();
-		const before = root.firstChild;
+		const power = root.querySelector(".power");
+		const row = power.closest(".device");
+		expect(row.querySelector(".level").hidden).toBe(true);
+		store.applyDeviceState({ id: "light-living", state: { power: true, brightness: 30 } });
+		expect(root.querySelector(".power")).toBe(power);
+		expect(power.getAttribute("aria-pressed")).toBe("true");
+		expect(row.classList.contains("is-active")).toBe(true);
+		expect(row.querySelector(".device__status").textContent).toBe("ON · 明るさ 30%");
+		expect(row.querySelector(".level").hidden).toBe(false);
+		expect(row.querySelector(".level__fill").style.getPropertyValue("--value")).toBe("0.3");
+	});
+
+	it("稼働中の台数を上に出し、状態が変わったら数え直す", () => {
+		setup();
+		const summary = document.getElementById("summary");
+		expect(summary.textContent).toBe("4台中1台が稼働中"); // カーテンが開いている
 		store.applyDeviceState({ id: "light-living", state: { power: true } });
-		expect(root.firstChild).not.toBe(before);
+		expect(summary.textContent).toBe("4台中2台が稼働中");
+		store.setDevices([]);
+		expect(summary.textContent).toBe("");
+	});
+
+	it("シーンのボタンに名前と短い説明を出す。知らないシーンは名前だけ", () => {
+		const { root } = setup();
+		expect(root.querySelector(".scene-button").textContent).toBe("おやすみ消灯・閉める");
+		store.setScenes([{ id: "new", name: "新しいシーン", actions: [] }]);
+		expect(root.querySelector(".scene-button").textContent).toBe("新しいシーン");
+		store.setScenes([]);
+		expect(root.querySelector(".panel--scenes")).toBeNull();
 	});
 
 	it("状態を短い文字にする", () => {

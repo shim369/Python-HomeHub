@@ -3,22 +3,15 @@
  *
  * API の値(部屋・家電・シーン・天気・未読数)から、カードやタブの要素を作り、書き換える。
  * - 外から来た文字(家電名・部屋名・シーン名)は textContent で入れる。innerHTML は、
- *   このファイルに書いた決まった SVG アイコンにだけ使う(SEC-07)
+ *   shared/js/looks.js の決まった SVG アイコンにだけ使う(SEC-07)
  * - すでにある要素は作り直さず中身だけを書き換える。フォーカス中の要素が入れ替わらず、
  *   SSE で状態が変わってもフォーカスの位置が動かない(7.3)
  */
 
+import { isActive, SCENE_UI } from "../../../shared/js/looks.js";
 import { AIRCON_MODES, append, el, fmt1, hhmm, ICONS, icon } from "../ui.js";
 
-/**
- * シーンごとの見た目(アイコン・短い説明・リモコンのカラーボタン)。API にはない画面の文言なので、
- * シーン ID(初期データ、Issue #7)ごとにここで決める。知らないシーンは play アイコンで説明なし
- */
-var SCENE_UI = {
-	"good-night": { icon: "moon", desc: "消灯・閉める", detail: "照明を消してカーテンを閉める", colorKey: "red" },
-	away: { icon: "exit", desc: "消灯・空調・閉", detail: "照明とエアコンを止めてカーテンを閉める", colorKey: "blue" },
-	movie: { icon: "tv", desc: "暗くして集中", detail: "照明を30%にしてカーテンを閉める" },
-};
+export { isActive };
 
 /** シーン列に出すシーンの数(3.3:3つ + 「すべて」) */
 export var SCENES_ON_HOME = 3;
@@ -89,26 +82,6 @@ export function statusOf(device) {
 		}
 		default:
 			return { mode: "idle", label: "待機中", offline: false };
-	}
-}
-
-/**
- * 稼働中か(3.3:照明・エアコンは電源ON、カーテンは開き具合が0%より大きい)。
- * オフラインの家電は稼働中に数えない。
- */
-export function isActive(device) {
-	var s = device.state || {};
-	if (!device.online) {
-		return false;
-	}
-	switch (device.type) {
-		case "light":
-		case "aircon":
-			return Boolean(s.power);
-		case "curtain":
-			return s.position > 0;
-		default:
-			return false;
 	}
 }
 

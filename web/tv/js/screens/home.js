@@ -102,7 +102,7 @@ export function createHomeScreen(doc, options) {
 			},
 			cards: {
 				items: cards,
-				columns: 3,
+				columns: 2, // 2列×2行(3.3)
 				edges: { up: "tabs", left: "scenes" },
 				entry: function () {
 					return 0; // 1行目の左端(1列目の一番上)

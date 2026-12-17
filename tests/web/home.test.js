@@ -3,9 +3,9 @@ import { FOCUS_CLASS } from "../../web/tv/js/focus.js";
 import { createHomeScreen } from "../../web/tv/js/screens/home.js";
 import { focusedName, press, renderHomeFixture, startHome, visibleCards } from "./helpers.js";
 
-// 「すべて」のときの家電カードの並び(3列):
-//   照明   エアコン  カーテン
-//   ドアホン
+// 「すべて」のときの家電カードの並び(2列×2行):
+//   照明      エアコン
+//   カーテン  ドアホン
 const LIGHT = "リビングの照明";
 const AIRCON = "リビングのエアコン";
 const CURTAIN = "寝室のカーテン";
@@ -40,21 +40,21 @@ describe("4.3 家電カード", () => {
 	it("→・↓ で家電カードの中を動く", () => {
 		press(home, "right");
 		expect(focusedName(home)).toBe(AIRCON);
-		press(home, "right");
-		expect(focusedName(home)).toBe(CURTAIN);
-		press(home, "left", "left", "down");
+		press(home, "down");
 		expect(focusedName(home)).toBe(DOORBELL);
+		press(home, "left");
+		expect(focusedName(home)).toBe(CURTAIN);
+		press(home, "up");
+		expect(focusedName(home)).toBe(LIGHT);
 	});
 
-	it("同じ列の下にカードがなければ、左側の一番近いカード(ドアホン)に移る", () => {
-		goToCard(AIRCON);
+	it("同じ列の下にカードがなければ、左側の一番近いカードに移る(リビングに絞った3枚のとき)", () => {
+		press(home, "up", "right", "enter", "down", "right");
+		expect(focusedName(home)).toBe(AIRCON);
 		press(home, "down");
 		expect(focusedName(home)).toBe(DOORBELL);
 		press(home, "up");
 		expect(focusedName(home)).toBe(LIGHT);
-		goToCard(CURTAIN);
-		press(home, "down");
-		expect(focusedName(home)).toBe(DOORBELL);
 	});
 
 	it("1行目の↑は部屋タブ(選択中の部屋)", () => {
@@ -67,12 +67,15 @@ describe("4.3 家電カード", () => {
 		expect(focusedName(home)).toBe("外出");
 	});
 
-	it("最終行の↓・→と、3列目の→は動かない", () => {
+	it("最終行の↓と、2列目の→は動かない", () => {
 		goToCard(DOORBELL);
 		press(home, "down", "right");
 		expect(focusedName(home)).toBe(DOORBELL);
-		goToCard(CURTAIN);
+		goToCard(AIRCON);
 		press(home, "right");
+		expect(focusedName(home)).toBe(AIRCON);
+		goToCard(CURTAIN);
+		press(home, "down");
 		expect(focusedName(home)).toBe(CURTAIN);
 	});
 });

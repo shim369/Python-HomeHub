@@ -8,7 +8,10 @@
 	--bg: #0b0d11;
 	--surface: #14171d;
 	--surface-2: #1f232b;
+	--tile-off: #22262e;
+	--warm-bg: #1f1a12; /* 稼働中の家電 */
 	--line: rgba(255, 255, 255, 0.08);
+	--accent-line: rgba(255, 181, 71, 0.28);
 
 	--text: #f4f1ea;
 	--text-2: #a9afb8;
@@ -19,7 +22,7 @@
 	--accent-soft: rgba(255, 181, 71, 0.15);
 	--alert: #ff6b5e;
 
-	--r: 18px;
+	--r: 20px;
 	--tap: 48px; /* 押せる大きさの下限(3.5) */
 }
 
@@ -89,6 +92,12 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
 	.is-flash {
 		animation: none;
+	}
+
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
 	}
 }
 
@@ -185,33 +194,62 @@ input:focus-visible {
 
 /* ---------- SC-09 共通 ---------- */
 .remote {
+	display: flex;
+	flex-direction: column;
 	max-width: 430px;
+	min-height: 100vh;
+	min-height: 100svh; /* iPhone のアドレスバーの分を除いた高さ */
 	margin: 0 auto;
+	padding: calc(20px + env(safe-area-inset-top)) 16px calc(76px + env(safe-area-inset-bottom)); /* 下は結果の文言の分 */
+}
+
+.top {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 0 4px;
+}
+
+.top__title {
+	margin: 0;
+	font-size: 26px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.top__summary {
+	margin: 0;
+	color: var(--text-2);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
 }
 
 .panels {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
-	padding: calc(20px + env(safe-area-inset-top)) 16px calc(72px + env(safe-area-inset-bottom));
+	gap: 22px;
+	padding-top: 20px;
 }
 
 .panel {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	padding: 16px;
-	border-radius: var(--r);
-	background: var(--surface);
-	border: 1px solid var(--line);
+	gap: 10px;
+}
+
+/* シーンは親指の届く画面の下に寄せる(3.5) */
+.panel--scenes {
+	margin-top: auto;
 }
 
 .panel__title {
 	margin: 0;
+	padding: 0 4px;
 	font-size: 14px;
-	font-weight: 500;
+	font-weight: 600;
 	color: var(--text-2);
-	letter-spacing: 0.06em;
 }
 
 /* 失敗の理由など(画面下部。8.1) */
@@ -242,14 +280,53 @@ input:focus-visible {
 	padding: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 10px;
 }
 
 .device {
 	display: flex;
 	align-items: center;
-	gap: 12px;
-	min-height: 60px;
+	gap: 14px;
+	min-height: 76px;
+	padding: 12px 12px 12px 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--surface);
+	transition: background-color 0.25s, border-color 0.25s;
+}
+
+.device.is-active {
+	background: var(--warm-bg);
+	border-color: var(--accent-line);
+}
+
+.device__icon {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 14px;
+	background: var(--tile-off);
+	color: var(--text-2);
+	transition: background-color 0.25s, color 0.25s;
+}
+
+.device.is-active .device__icon {
+	background: var(--accent);
+	color: var(--accent-ink);
+}
+
+.device__icon svg,
+.scene-button svg {
+	width: 24px;
+	height: 24px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
 .device__body {
@@ -266,30 +343,113 @@ input:focus-visible {
 .device__status {
 	color: var(--text-2);
 	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+.device.is-offline .device__icon,
+.device.is-offline .device__name {
+	opacity: 0.5;
 }
 
 .device.is-offline .device__status {
 	color: var(--alert);
 }
 
-.power {
-	width: 76px;
-	font-weight: 700;
-	color: var(--text-2);
+/* 明るさ・開き具合の細いバー。値は --value(0〜1) */
+.level {
+	display: block;
+	height: 4px;
+	margin: 6px 0 2px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.1);
+	overflow: hidden;
 }
 
-.power.is-on {
+.level__fill {
+	display: block;
+	height: 100%;
+	border-radius: 2px;
 	background: var(--accent);
-	color: var(--accent-ink);
+	transform: scaleX(var(--value, 0));
+	transform-origin: left center;
+	transition: transform 0.5s ease-out;
+}
+
+/* 電源のスイッチ。押せる範囲は 64×48px、見た目のつまみはその中に描く。状態は文字(device__status)でも出す */
+.power {
+	position: relative;
+	flex-shrink: 0;
+	width: 64px;
+	height: 48px;
+	background: transparent;
+}
+
+.power::before,
+.power::after {
+	content: "";
+	position: absolute;
+	transition: background-color 0.2s, transform 0.2s;
+}
+
+.power::before {
+	top: 8px;
+	left: 4px;
+	width: 56px;
+	height: 32px;
+	border-radius: 16px;
+	background: #6b727d;
+}
+
+.power::after {
+	top: 12px;
+	left: 8px;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: #fff;
+}
+
+.power[aria-pressed="true"]::before {
+	background: var(--accent);
+}
+
+.power[aria-pressed="true"]::after {
+	background: var(--accent-ink);
+	transform: translateX(24px);
 }
 
 .scenes {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 10px;
 }
 
 .scene-button {
-	min-height: 56px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	min-height: 104px;
+	padding: 14px 4px 12px;
+	border: 1px solid var(--line);
+	background: var(--surface);
+}
+
+.scene-button:active {
+	background: var(--surface-2);
+}
+
+.scene-button svg {
+	margin-bottom: 6px;
+	color: var(--accent);
+}
+
+.scene-button__name {
+	font-size: 15px;
 	font-weight: 700;
+}
+
+.scene-button__desc {
+	color: var(--text-2);
+	font-size: 12px;
 }

@@ -45,22 +45,22 @@ test("IT-HOME-006 家電カードの1列目から←で、シーンの右の列�
 
 test("IT-HOME-007 シーンの右の列から→で、家電カードの最後に選んでいた要素に戻る", async ({ page }) => {
 	await press(page, "ArrowDown", "ArrowLeft", "ArrowRight");
-	expect(await focused(page)).toBe("doorbell-living");
+	expect(await focused(page)).toBe("curtain-bedroom");
 });
 
-test("IT-HOME-008 同じ列の下にカードがなければ、左側の一番近いカードに移る:エアコンから↓でドアホン、↑で照明", async ({ page }) => {
-	await press(page, "ArrowRight", "ArrowDown");
+test("IT-HOME-008 同じ列の下にカードがなければ、左側の一番近いカードに移る:リビングの3枚で、エアコンから↓でドアホン、↑で照明", async ({ page }) => {
+	await press(page, "ArrowUp", "ArrowRight", "Enter", "ArrowDown", "ArrowRight", "ArrowDown");
 	expect(await focused(page)).toBe("doorbell-living");
 	await press(page, "ArrowUp");
 	expect(await focused(page)).toBe("light-living");
 });
 
-test("IT-HOME-009 端では動かない(最終行の↓、3列目の→、シーンの上の行の↑・左の列の←)", async ({ page }) => {
-	await press(page, "ArrowRight", "ArrowRight", "ArrowRight");
-	expect(await focused(page)).toBe("curtain-bedroom");
+test("IT-HOME-009 端では動かない(最終行の↓、2列目の→、シーンの上の行の↑・左の列の←)", async ({ page }) => {
+	await press(page, "ArrowRight", "ArrowRight");
+	expect(await focused(page)).toBe("ac-living");
 	await press(page, "ArrowDown", "ArrowDown");
 	expect(await focused(page)).toBe("doorbell-living");
-	await press(page, "ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowLeft");
+	await press(page, "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowLeft");
 	expect(await focused(page)).toBe("scene:good-night");
 });
 

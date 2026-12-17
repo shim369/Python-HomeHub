@@ -35,7 +35,7 @@ test("IT-DEV-003 エアコン:モードと設定温度(0.5℃ずつ)", async ({ 
 });
 
 test("IT-DEV-010 カーテン:動作中に操作すると「動作中です」を出し、フォーカスはそのまま", async ({ page }) => {
-	await press(page, "ArrowRight", "ArrowRight", "Enter");
+	await press(page, "ArrowDown", "Enter");
 	await press(page, "ArrowRight", "Enter"); // 閉じる(動き始める)
 	await expect(page.locator("#screen-device .control__label").first()).toHaveText("動作中");
 	await press(page, "ArrowLeft", "Enter"); // 開く
@@ -54,7 +54,7 @@ test("IT-DEV-011 左上の「戻る」を選んで決定すると、ホームに
 test("IT-DEV-012 ドアホン:鳴ったら、最後に鳴った日時と履歴に出る", async ({ page, request }) => {
 	await request.post("/api/v1/dev/doorbell/ring");
 	await press(page, "Escape"); // 割り込み通知を閉じる
-	await press(page, "ArrowDown", "Enter");
+	await press(page, "ArrowDown", "ArrowRight", "Enter");
 	await expect(page.locator("#screen-device .history__item")).toHaveCount(1);
 	await expect(page.locator(".doorbell-display__value")).not.toHaveText("まだ鳴っていません");
 });
