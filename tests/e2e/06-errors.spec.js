@@ -40,3 +40,22 @@ test("IT-ERR-003 サーバに接続できないときは全画面のエラー。
 	await expect(page.locator("#offline")).toBeHidden();
 	await expect(page.locator(".main .card")).toHaveCount(4);
 });
+
+test("IT-ERR-004 自動更新を断られても取り直しで追いつき、30秒以内につなぎ直す(7.3)", async ({ page, request }) => {
+	test.setTimeout(60000);
+	let refused = 0;
+	await page.route("**/api/v1/events", (route) => {
+		refused += 1;
+		return route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "too many", details: {} } } });
+	});
+	await page.goto("/tv/");
+	const card = page.locator('.card[data-id="light-living"]');
+	await expect(card).toBeVisible();
+	await request.patch("/api/v1/devices/light-living/state", { data: { power: true } });
+	await expect(card).toHaveClass(/is-on/, { timeout: 8000 }); // 5秒ごとの取り直し
+	expect(refused).toBe(1);
+	await page.unroute("**/api/v1/events");
+	await expect(page.locator("#conn-text")).toContainText("接続中", { timeout: 35000 });
+	await request.patch("/api/v1/devices/light-living/state", { data: { power: false } });
+	await expect(card).not.toHaveClass(/is-on/, { timeout: 2000 }); // SSE ですぐ届く
+});

@@ -250,7 +250,7 @@ export async function startHomeData(doc, screen, api, store, options) {
 	// 全家電の取り直し(SSE の再接続後、SSE を使えないときのポーリング。7.3)
 	async function reloadDevices() {
 		try {
-			store.setDevices(await api.getDevices());
+			store.refreshDevices(await api.getDevices());
 		} catch (e) {
 			onError(e);
 		}

@@ -36,7 +36,7 @@ export function createStore() {
 		return null;
 	}
 
-	return {
+	var store = {
 		/** 今の状態(読み取りのみ。書き換えるときは set〜 を使う) */
 		get: function () {
 			return state;
@@ -64,6 +64,32 @@ export function createStore() {
 		setDevices: function (devices) {
 			state.devices = devices;
 			notify("devices", devices);
+		},
+
+		/**
+		 * 取り直した全家電(7.3)を当てる。変わった家電だけを知らせるので、5秒ごとに呼んでも画面は作り直されない。
+		 * 家電の顔ぶれが違うときは全部を入れ替える。
+		 * @param {object[]} devices API-02 のレスポンス
+		 */
+		refreshDevices: function (devices) {
+			var ids = function (list) {
+				return JSON.stringify(list.map(function (d) {
+					return [d.id, d.name, d.room_id];
+				}));
+			};
+			if (ids(devices) !== ids(state.devices)) {
+				store.setDevices(devices);
+				return;
+			}
+			devices.forEach(function (next) {
+				var now = findDevice(next.id);
+				var changed = now.online !== next.online || Object.keys(next.state).some(function (k) {
+					return now.state[k] !== next.state[k];
+				});
+				if (changed) {
+					store.applyDeviceState(next);
+				}
+			});
 		},
 
 		/**
@@ -132,4 +158,5 @@ export function createStore() {
 			}
 		},
 	};
+	return store;
 }

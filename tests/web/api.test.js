@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { API_BASE, ApiError, createApi, POLLING_INTERVAL_MS } from "../../web/shared/js/api.js";
+import { API_BASE, ApiError, createApi, POLLING_INTERVAL_MS, RECONNECT_TICKS } from "../../web/shared/js/api.js";
 
 /** fetch の代わり。呼ばれた URL と内容を記録し、決めたレスポンスを返す */
 function fakeFetch(status, body) {
@@ -170,5 +170,34 @@ describe("SSE(API-12・7.3)", () => {
 		expect(resync).toHaveBeenCalledTimes(1);
 		conn.close();
 		expect(timers.clearInterval).toHaveBeenCalledWith(7);
+	});
+
+	it("サーバに断られたら、5秒ごとに取り直しながら30秒ごとにつなぎ直す。つながったら取り直しをやめる(7.3)", () => {
+		const timers = { setInterval: vi.fn(() => 7), clearInterval: vi.fn() };
+		const resync = vi.fn();
+		const conn = createApi({ fetch: vi.fn(), EventSource: FakeEventSource, timers }).openEvents({ resync });
+		const first = FakeEventSource.last;
+		first.readyState = 0; // 切れただけなら、ブラウザの自動再接続に任せる
+		first.emit("error");
+		expect(timers.setInterval).not.toHaveBeenCalled();
+		first.readyState = 2;
+		first.emit("error");
+		expect(timers.setInterval).toHaveBeenCalledWith(expect.any(Function), POLLING_INTERVAL_MS);
+		const tick = timers.setInterval.mock.calls[0][0];
+		for (let i = 0; i < RECONNECT_TICKS - 1; i++) {
+			tick();
+		}
+		expect(resync).toHaveBeenCalledTimes(RECONNECT_TICKS - 1);
+		expect(FakeEventSource.last).toBe(first);
+		tick();
+		const second = FakeEventSource.last;
+		expect(second).not.toBe(first);
+		second.readyState = 2; // また断られても、タイマーは増やさない
+		second.emit("error");
+		expect(timers.setInterval).toHaveBeenCalledTimes(1);
+		second.emit("open");
+		expect(timers.clearInterval).toHaveBeenCalledWith(7);
+		conn.close();
+		expect(second.closed).toBe(true);
 	});
 });

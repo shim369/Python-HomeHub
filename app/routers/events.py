@@ -1,6 +1,6 @@
 """API-12 状態変化・通知のプッシュ(SSE)(設計書 5.2・7.3・SEC-13)。
 
-- 同時接続は全体で 100、IP ごとに 3 まで。超えたら 429 RATE_LIMITED
+- 同時接続は全体で 100、IP ごとに 10 まで。超えたら 429 RATE_LIMITED
 - イベントが 30 分届かない接続は切る(services/events.py の event_stream)
 - トークンは ?token= で受け付ける(SSE はヘッダーを付けられないため。5.4。app/security.py)
 """
@@ -19,7 +19,7 @@ from app.services.events import EventBroker, event_stream
 router = APIRouter(tags=["events"])
 
 MAX_CONNECTIONS = 100
-MAX_CONNECTIONS_PER_IP = 3
+MAX_CONNECTIONS_PER_IP = 10  # 家の中の画面は、公開先から見ると全部同じ IP になる
 
 
 class ConnectionCounter:

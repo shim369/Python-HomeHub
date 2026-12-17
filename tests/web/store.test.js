@@ -46,4 +46,21 @@ describe("store", () => {
 		store.setScenes([]);
 		expect(seen).toEqual(["rooms"]);
 	});
+
+	it("取り直した家電は、変わったものだけを知らせる。顔ぶれが違えば全部を入れ替える(7.3)", () => {
+		const store = createStore();
+		store.setDevices(devices());
+		const log = [];
+		store.subscribe((change, payload) => log.push(change === "device" ? payload.id : change));
+		store.refreshDevices(devices());
+		expect(log).toEqual([]);
+		const next = devices();
+		next[0].state.power = true;
+		next[3].online = false;
+		store.refreshDevices(next);
+		expect(log).toEqual(["light-living", "doorbell-living"]);
+		expect(store.findDevice("light-living").state.power).toBe(true);
+		store.refreshDevices(next.slice(1));
+		expect(log[2]).toBe("devices");
+	});
 });

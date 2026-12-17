@@ -448,14 +448,14 @@ class TestEvents:
         asyncio.run(main())
 
     def test_connection_limit_per_ip(self, app):
-        """API-12 同じ IP からの4本目は 429、全体で 101本目も 429(SEC-13)。"""
+        """API-12 同じ IP からの11本目は 429、全体で 101本目も 429(SEC-13)。"""
         counter = app.state.sse_connections
-        for _ in range(3):
+        for _ in range(10):
             counter.acquire("192.168.1.10")
         with pytest.raises(AppError) as e:
             counter.acquire("192.168.1.10")
         assert e.value.code == "RATE_LIMITED"
-        for i in range(97):
+        for i in range(90):
             counter.acquire(f"192.168.2.{i}")
         with pytest.raises(AppError):
             counter.acquire("192.168.3.1")

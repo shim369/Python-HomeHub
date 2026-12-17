@@ -9,7 +9,7 @@ test.beforeEach(async ({ request }) => {
 	await reset(request);
 });
 
-// スマホのページは SSE をつないだままにするので、テストごとに閉じる(IP ごとの SSE は3本まで。SEC-13)
+// スマホのページは SSE をつないだままにするので、テストごとに閉じる(IP ごとの SSE は10本まで。SEC-13)
 test.afterEach(async () => {
 	await Promise.all(contexts.map((c) => c.close()));
 	contexts = [];

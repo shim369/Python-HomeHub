@@ -3,7 +3,7 @@
  *
  * - エラーは 5.3 の共通形式 {"error": {"code", "message", "details"}} を ApiError にして投げる
  * - 通信そのものに失敗したときは code が "NETWORK_ERROR" の ApiError(8.1「サーバに接続できない」)
- * - SSE(API-12)を使えないブラウザでは、5秒ごとの取り直しに切り替える(7.3)
+ * - SSE(API-12)を使えないブラウザや、サーバに断られている間は、5秒ごとの取り直しに切り替える(7.3)
  */
 
 /** API の場所(5章) */
@@ -11,6 +11,12 @@ export var API_BASE = "/api/v1";
 
 /** SSE を使えないときに取り直す間隔(7.3) */
 export var POLLING_INTERVAL_MS = 5000;
+
+/** 取り直し何回ごとに SSE をつなぎ直すか(5秒×6=30秒。7.3) */
+export var RECONNECT_TICKS = 6;
+
+/** EventSource.CLOSED。ブラウザが自動の再接続をやめた状態 */
+var ES_CLOSED = 2;
 
 /** SSE のイベントの種類(5.2) */
 export var EVENT_TYPES = ["device_state", "notification", "scene_done"];
@@ -95,53 +101,89 @@ export function createApi(options) {
 	 * @param {function(object)} [handlers.scene_done] シーンの実行が終わった
 	 * @param {function()} [handlers.resync] 全家電を取り直すべきとき(再接続した・SSE を使えない)
 	 * @param {function()} [handlers.open] つながった(再接続を含む)
-	 * @param {function()} [handlers.error] 接続が切れた(ブラウザが自動で再接続する)
+	 * @param {function()} [handlers.error] 接続が切れた(自動で再接続する)
 	 * @returns {{close: function()}}
 	 */
 	function openEvents(handlers) {
-		if (!EventSourceClass) {
-			// SSE を使えないブラウザは、5秒ごとに API-02 で取り直す(7.3)
-			var timer = timers.setInterval(function () {
-				if (handlers.resync) {
-					handlers.resync();
-				}
-			}, POLLING_INTERVAL_MS);
-			return {
-				close: function () {
-					timers.clearInterval(timer);
-				},
-			};
-		}
-		// SSE はヘッダーを付けられないので、トークンはクエリで渡す(5.4)
-		var t = token();
-		var source = new EventSourceClass(base + "/events" + (t ? "?token=" + encodeURIComponent(t) : ""));
+		var source = null;
+		var pollTimer = null;
+		var ticks = 0;
 		var disconnected = false;
-		EVENT_TYPES.forEach(function (type) {
-			source.addEventListener(type, function (event) {
-				if (handlers[type]) {
-					handlers[type](JSON.parse(event.data));
-				}
-			});
-		});
-		source.addEventListener("open", function () {
-			// 切れたあとの再接続では、その間の変化を取りこぼしているので取り直す(7.3)
-			if (disconnected && handlers.resync) {
+
+		function resync() {
+			if (handlers.resync) {
 				handlers.resync();
 			}
-			disconnected = false;
-			if (handlers.open) {
-				handlers.open();
+		}
+
+		function stopPolling() {
+			if (pollTimer !== null) {
+				timers.clearInterval(pollTimer);
+				pollTimer = null;
 			}
-		});
-		source.addEventListener("error", function () {
-			disconnected = true;
-			if (handlers.error) {
-				handlers.error();
+		}
+
+		/** SSE を使えない間は、5秒ごとに API-02 で取り直す。SSE のあるブラウザなら、30秒ごとにつなぎ直す(7.3) */
+		function startPolling() {
+			if (pollTimer !== null) {
+				return;
 			}
-		});
+			ticks = 0;
+			pollTimer = timers.setInterval(function () {
+				ticks += 1;
+				resync();
+				if (EventSourceClass && ticks % RECONNECT_TICKS === 0) {
+					connect();
+				}
+			}, POLLING_INTERVAL_MS);
+		}
+
+		function connect() {
+			// SSE はヘッダーを付けられないので、トークンはクエリで渡す(5.4)
+			var t = token();
+			var es = new EventSourceClass(base + "/events" + (t ? "?token=" + encodeURIComponent(t) : ""));
+			source = es;
+			EVENT_TYPES.forEach(function (type) {
+				es.addEventListener(type, function (event) {
+					if (handlers[type]) {
+						handlers[type](JSON.parse(event.data));
+					}
+				});
+			});
+			es.addEventListener("open", function () {
+				stopPolling();
+				// 切れたあとの再接続では、その間の変化を取りこぼしているので取り直す(7.3)
+				if (disconnected) {
+					resync();
+				}
+				disconnected = false;
+				if (handlers.open) {
+					handlers.open();
+				}
+			});
+			es.addEventListener("error", function () {
+				disconnected = true;
+				// サーバに断られた(429・502 など)とき、ブラウザはつなぎ直すのをやめる。代わりにこちらでつなぎ直す
+				if (es.readyState === ES_CLOSED) {
+					startPolling();
+				}
+				if (handlers.error) {
+					handlers.error();
+				}
+			});
+		}
+
+		if (EventSourceClass) {
+			connect();
+		} else {
+			startPolling();
+		}
 		return {
 			close: function () {
-				source.close();
+				stopPolling();
+				if (source) {
+					source.close();
+				}
 			},
 		};
 	}

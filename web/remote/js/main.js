@@ -81,7 +81,7 @@ function start() {
 		},
 		resync: function () {
 			api.getDevices().then(function (list) {
-				store.setDevices(list);
+				store.refreshDevices(list);
 			}, function () {});
 		},
 		open: function () {

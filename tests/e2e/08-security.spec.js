@@ -29,16 +29,16 @@ function openSse() {
 	});
 }
 
-test("IT-SEC-003 同じ IP からの SSE は3本まで。4本目は 429(SEC-13)", async () => {
+test("IT-SEC-003 同じ IP からの SSE は10本まで。11本目は 429(SEC-13)", async () => {
 	const opened = [];
 	try {
-		for (let i = 0; i < 3; i++) {
+		for (let i = 0; i < 10; i++) {
 			opened.push(await openSse());
 		}
-		expect(opened.map((c) => c.status)).toEqual([200, 200, 200]);
-		const fourth = await openSse();
-		opened.push(fourth);
-		expect(fourth.status).toBe(429);
+		expect(opened.map((c) => c.status)).toEqual(Array(10).fill(200));
+		const refused = await openSse();
+		opened.push(refused);
+		expect(refused.status).toBe(429);
 	} finally {
 		opened.forEach((c) => c.close());
 	}
