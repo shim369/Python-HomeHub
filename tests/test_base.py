@@ -90,6 +90,13 @@ def test_tv_fonts_are_served():
         assert res.content[:4] == b"wOF2"
 
 
+def test_tv_page_has_favicon():
+    """TV 画面のタブのアイコンに、スマホ画面と同じアイコンを使う(2.3)。"""
+    client = make_client()
+    assert 'rel="icon" type="image/png" href="../remote/icon.png"' in client.get("/tv/").text
+    assert client.get("/remote/icon.png").headers["content-type"] == "image/png"
+
+
 def test_remote_page_is_served():
     """/remote/ でスマホ画面(SC-09・SC-10)と、その CSS・JS・manifest・アイコンが配信される。"""
     client = make_client()
