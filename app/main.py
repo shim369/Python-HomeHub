@@ -15,15 +15,27 @@ from app.config import BASE_DIR, Settings, get_settings
 from app.db.session import make_engine, make_session_factory
 from app.errors import register_error_handlers
 from app.logging_config import register_access_log, setup_logging
-from app.routers import dev, devices, events, health, notifications, pairing, rooms, scenes, weather
+from app.routers import (
+    auth,
+    dev,
+    devices,
+    events,
+    health,
+    notifications,
+    pairing,
+    rooms,
+    scenes,
+    weather,
+)
 from app.routers import settings as settings_router
 from app.routers.events import ConnectionCounter
 from app.routers.pairing import PIN_INPUT_LIMIT_PER_MINUTE
 from app.security import RateLimiter, register_security
+from app.services.device_auth import DeviceAuthService
 from app.services.devices import DeviceService, running_simulator
 from app.services.events import EventBroker
 from app.services.maintenance import running_cleanup, running_demo_reset
-from app.services.pairing import PairingService
+from app.services.pairing import IDLE_LIMIT, PairingService
 
 API_PREFIX = "/api/v1"
 WEB_DIR = BASE_DIR / "web"
@@ -79,9 +91,9 @@ def create_app(
         ):
             yield
 
-    # SEC-10: demo モードでは /docs(OpenAPI)を登録しない
+    # SEC-10: 公開するモードでは /docs(OpenAPI)を登録しない
     docs_kwargs = (
-        {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.is_demo else {}
+        {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.is_public else {}
     )
     app = FastAPI(title="Python-HomeHub", version="0.1.0", lifespan=lifespan, **docs_kwargs)
     app.state.settings = settings
@@ -90,7 +102,14 @@ def create_app(
     app.state.weather_client = weather_client or WeatherClient(
         settings.weather_latitude, settings.weather_longitude
     )
-    app.state.pairing = PairingService(session_factory)  # 5.4 ペアリング
+    app.state.pairing = PairingService(  # 5.4 ペアリング・5.6 承認した端末
+        session_factory, idle_limit=IDLE_LIMIT if settings.is_cloud else None
+    )
+    app.state.device_auth = DeviceAuthService(app.state.pairing)  # 5.6
+    app.state.login_limiter = RateLimiter(auth.LOGIN_LIMIT_PER_MINUTE)  # SEC-18
+    app.state.login_total_limiter = RateLimiter(auth.LOGIN_LIMIT_PER_HOUR, window_sec=3600)
+    app.state.code_limiter = RateLimiter(auth.START_LIMIT_PER_MINUTE)
+    app.state.poll_limiter = RateLimiter(auth.POLL_LIMIT_PER_MINUTE)
     app.state.pin_limiter = RateLimiter(PIN_INPUT_LIMIT_PER_MINUTE)  # SEC-12 PIN の入力
     app.state.sse_connections = ConnectionCounter()  # SEC-13
 
@@ -111,8 +130,11 @@ def create_app(
         pairing,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
-    # SEC-10:開発用 API(/api/v1/dev/*)は demo モードでは登録しない
-    if not settings.is_demo:
+    app.include_router(auth.session_router, prefix=API_PREFIX)
+    # 認証は、cloud では端末の承認(5.6)、ほかでは PIN のペアリング(5.4)
+    app.include_router(auth.router if settings.is_cloud else pairing.pin_router, prefix=API_PREFIX)
+    # SEC-10:開発用 API(/api/v1/dev/*)は公開するモードでは登録しない
+    if not settings.is_public:
         app.include_router(dev.router, prefix=API_PREFIX)
 
     # 画面とAPIを同じオリジンから配信する(SEC-14)

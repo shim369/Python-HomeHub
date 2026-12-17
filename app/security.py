@@ -5,6 +5,7 @@
 | SEC-07 | Content-Security-Policy: default-src 'self'(/docs は外部のスクリプトを使うので外す) |
 | SEC-03 | local モードでは、接続元がプライベートアドレスと localhost 以外なら 403 |
 | SEC-01 | local モードでは、localhost 以外からの API にペアリングのトークンを必須にする(5.4) |
+| SEC-19 | cloud モードでは、承認した端末の Cookie を必須にし、他サイトからの更新を断る(5.6) |
 | SEC-12 | IP ごとに、更新系 API(POST・PATCH・PUT・DELETE)を 1 分で 120 回まで |
 
 PIN の入力(1 分に 5 回)の制限は、その API で行う。
@@ -16,8 +17,10 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from app.config import Settings
@@ -30,6 +33,17 @@ CSP_EXEMPT = ("/docs", "/redoc", "/openapi.json")
 UPDATE_METHODS = {"POST", "PATCH", "PUT", "DELETE"}
 UPDATE_LIMIT_PER_MINUTE = 120  # SEC-12
 PAIRING_PATH = API_PREFIX + "/pairing"  # API-16 はトークンなしで呼べる
+AUTH_COOKIE = "__Host-homehub"  # cloud モードのトークン(5.6・SEC-19)
+SESSION_PATH = API_PREFIX + "/auth/session"  # API-25 はどのモードでも、つなぐ前に呼べる
+POLL_PATH = API_PREFIX + "/device-auth/token"
+# cloud モードで、つないでいない端末でも呼べる API(5.6)
+CLOUD_OPEN = {
+    ("GET", API_PREFIX + "/health"),
+    ("GET", SESSION_PATH),
+    ("POST", API_PREFIX + "/auth/login"),
+    ("POST", API_PREFIX + "/device-auth"),
+    ("POST", POLL_PATH),
+}
 EVENTS_PATH = API_PREFIX + "/events"  # API-12 だけ ?token= で受け付ける(5.4)
 
 
@@ -106,6 +120,12 @@ def bearer_token(request: Request) -> str | None:
     return None
 
 
+def is_same_origin(request: Request) -> bool:
+    """Origin が付いていれば、この画面と同じホストか(SEC-19)。付いていない要求は通す。"""
+    origin = request.headers.get("origin")
+    return origin is None or urlsplit(origin).netloc == request.headers.get("host")
+
+
 def client_host(request: Request) -> str | None:
     return request.client.host if request.client else None
 
@@ -128,12 +148,25 @@ def register_security(app: FastAPI, settings: Settings) -> None:
         request.state.client = None
         request.state.source = "user"  # DEVICE_STATE_LOGS.SOURCE(TV からの操作)
 
-        if not settings.is_demo:
+        if settings.is_cloud and path.startswith(API_PREFIX + "/"):
+            # 5.6・SEC-19:承認した端末(Cookie)だけに使わせる
+            if request.method in UPDATE_METHODS and not is_same_origin(request):
+                return reject(forbidden("cross-origin request is not allowed"))
+            token = request.cookies.get(AUTH_COOKIE)
+            client = await run_in_threadpool(request.app.state.pairing.verify, token)
+            if client is None and (request.method, path) not in CLOUD_OPEN:
+                return reject(unauthorized("not connected, expired, or revoked"))
+            request.state.client = client
+            if client is not None and client.kind == "phone":
+                request.state.source = "remote"
+
+        if settings.app_mode == "local":
             # SEC-03:LAN の外からは 403
             if not is_lan(host):
                 return reject(forbidden("access from outside the LAN is not allowed"))
             # 5.4・SEC-01:localhost 以外からの API はトークンが必要(PIN を入れる API-16 は除く)
             is_pairing = path == PAIRING_PATH and request.method == "POST"
+            is_pairing = is_pairing or path == SESSION_PATH
             if path.startswith(API_PREFIX + "/") and not is_localhost(host) and not is_pairing:
                 client = request.app.state.pairing.verify(bearer_token(request))
                 if client is None:
@@ -145,6 +178,7 @@ def register_security(app: FastAPI, settings: Settings) -> None:
         is_update = (
             path.startswith(API_PREFIX + "/")
             and not path.startswith(API_PREFIX + "/dev/")
+            and path != POLL_PATH  # 待っている間ずっと呼ぶので、別に数える(routers/auth.py)
             and request.method in UPDATE_METHODS
         )
         if is_update and not update_limiter.hit(host or "unknown"):
@@ -153,7 +187,7 @@ def register_security(app: FastAPI, settings: Settings) -> None:
         response = await call_next(request)
         if not path.startswith(CSP_EXEMPT):
             response.headers["Content-Security-Policy"] = CSP  # SEC-07
-        if settings.is_demo:
-            # SEC-15:公開するデモは HTTPS だけで受け付ける(HTTPS 化は公開先が行う)
+        if settings.is_public:
+            # SEC-15:公開する環境は HTTPS だけで受け付ける(HTTPS 化は公開先が行う)
             response.headers["Strict-Transport-Security"] = HSTS
         return response

@@ -115,7 +115,7 @@ class Notification(Base):
 
 
 class PairedClient(Base):
-    """PAIRED_CLIENTS ペアリングしたスマホ(6.1・6.2)。ペアリング機能は後のフェーズで使う。"""
+    """PAIRED_CLIENTS つないだ端末(6.1・6.2)。local ではスマホ、cloud ではテレビとスマホ。"""
 
     __tablename__ = "PAIRED_CLIENTS"
 
@@ -129,6 +129,10 @@ class PairedClient(Base):
     revoked: Mapped[bool] = mapped_column("REVOKED_FLG", Flag())
     # 解除した日時(10.2「解除した端末は30日後に削除」のため。6.2 にない列。Q-UI-05)
     revoked_at: Mapped[datetime | None] = mapped_column("REVOKED_AT", TZDateTime(), nullable=True)
+    kind: Mapped[str] = mapped_column("KIND", String(8), server_default="phone")  # tv / phone
+    role: Mapped[str] = mapped_column("ROLE_CD", String(8), server_default="member")  # owner も
+    # つないでおく期限。解除するまで使えるなら NULL(5.6)
+    expires_at: Mapped[datetime | None] = mapped_column("EXPIRES_AT", TZDateTime(), nullable=True)
 
 
 class Setting(Base):

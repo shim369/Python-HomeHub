@@ -68,6 +68,11 @@ def pairing_failed(reason: str) -> AppError:
     return AppError(422, "PAIRING_FAILED", f"pairing failed: {reason}", {"reason": reason})
 
 
+def login_failed(message: str) -> AppError:
+    """422 LOGIN_FAILED(合言葉が違う。5.6)を作る。"""
+    return AppError(422, "LOGIN_FAILED", message)
+
+
 def rate_limited(message: str) -> AppError:
     """429 RATE_LIMITED(リクエスト数の上限を超えた。SEC-12)を作る。"""
     return AppError(429, "RATE_LIMITED", message)

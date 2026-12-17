@@ -7,11 +7,13 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.errors import forbidden
+from app.routers.auth import require_owner
 from app.schemas.common import ErrorOut
 from app.security import RateLimiter, client_host, is_localhost
 from app.services.pairing import PairingService
 
-router = APIRouter(tags=["pairing"])
+pin_router = APIRouter(tags=["pairing"])  # API-15・16。cloud モードでは出さない(5.6)
+router = APIRouter(tags=["pairing"])  # API-17・18
 
 PIN_INPUT_LIMIT_PER_MINUTE = 5  # SEC-12 PIN の入力は 1 分に 5 回まで
 
@@ -43,6 +45,9 @@ class ClientOut(BaseModel):
     name: str
     created_at: datetime
     last_used_at: datetime | None
+    kind: str
+    role: str
+    expires_at: datetime | None
 
 
 def get_pairing(request: Request) -> PairingService:
@@ -59,7 +64,7 @@ def lan_address(fallback: str) -> str:
         return fallback
 
 
-@router.post(
+@pin_router.post(
     "/pairing/pin",
     response_model=PinOut,
     responses={403: {"model": ErrorOut}},
@@ -75,7 +80,7 @@ def issue_pin(request: Request, pairing: PairingService = Depends(get_pairing)) 
     return PinOut(pin=pin, expires_at=expires_at, url=f"http://{host}:{port}/remote/")
 
 
-@router.post(
+@pin_router.post(
     "/pairing",
     response_model=PairOut,
     status_code=201,
@@ -90,11 +95,24 @@ def pair(body: PairIn, request: Request, pairing: PairingService = Depends(get_p
     return PairOut(client_id=client.client_id, name=client.name, token=token)
 
 
-@router.get("/pairing/clients", response_model=list[ClientOut], summary="API-17 接続中の端末の一覧")
+@router.get(
+    "/pairing/clients",
+    response_model=list[ClientOut],
+    dependencies=[Depends(require_owner)],
+    summary="API-17 接続中の端末の一覧",
+)
 def list_clients(pairing: PairingService = Depends(get_pairing)) -> list[ClientOut]:
-    """接続中(解除していない)の端末を返す。"""
+    """接続中(解除も期限切れもしていない)の端末を返す。"""
     return [
-        ClientOut(id=c.client_id, name=c.name, created_at=c.created_at, last_used_at=c.last_used_at)
+        ClientOut(
+            id=c.client_id,
+            name=c.name,
+            created_at=c.created_at,
+            last_used_at=c.last_used_at,
+            kind=c.kind,
+            role=c.role,
+            expires_at=c.expires_at,
+        )
         for c in pairing.list_clients()
     ]
 
@@ -103,6 +121,7 @@ def list_clients(pairing: PairingService = Depends(get_pairing)) -> list[ClientO
     "/pairing/clients/{client_id}",
     status_code=204,
     responses={404: {"model": ErrorOut}},
+    dependencies=[Depends(require_owner)],
     summary="API-18 端末の接続を解除",
 )
 def revoke(client_id: str, pairing: PairingService = Depends(get_pairing)) -> Response:

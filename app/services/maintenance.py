@@ -1,7 +1,7 @@
 """古いデータの削除(設計書 10.2、Issue #40)。
 
 - DEVICE_STATE_LOGS は 30 日を過ぎたものを削除する
-- 解除した端末(PAIRED_CLIENTS)は、解除から 30 日後に削除する
+- 解除した端末と期限の切れた端末(PAIRED_CLIENTS)は、それから 30 日後に削除する
 
 サーバの起動中、1 日に 1 回動かす(起動直後にも 1 回)。
 
@@ -14,7 +14,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete
+from sqlalchemy import and_, delete, or_
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.clock import now_jst
@@ -35,8 +35,13 @@ def cleanup(session_factory: sessionmaker[Session], now: datetime) -> tuple[int,
         logs = session.execute(delete(DeviceStateLog).where(DeviceStateLog.created_at < border))
         clients = session.execute(
             delete(PairedClient).where(
-                PairedClient.revoked == True,  # noqa: E712 Oracle の NUMBER(1) は IS で比べられない
-                PairedClient.revoked_at < border,
+                or_(
+                    and_(
+                        PairedClient.revoked == True,  # noqa: E712 Oracle は IS で比べられない
+                        PairedClient.revoked_at < border,
+                    ),
+                    PairedClient.expires_at < border,
+                )
             )
         )
         session.commit()
