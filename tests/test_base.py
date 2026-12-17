@@ -63,15 +63,17 @@ def test_tv_page_is_served():
 
 
 def test_tv_fonts_are_served():
-    """同梱した Web フォントが /tv/fonts/ から woff2 として配信される(2.2・SEC-07)。"""
+    """同梱した Web フォントが woff2 として配信される(2.2・SEC-07)。"""
     client = make_client()
     for name in (
-        "Outfit-Variable",
-        "ZenKakuGothicNew-Regular",
-        "ZenKakuGothicNew-Medium",
-        "ZenKakuGothicNew-Bold",
+        "shared/fonts/SairaExtraCondensed-300",
+        "shared/fonts/SairaExtraCondensed-400",
+        "shared/fonts/SairaExtraCondensed-500",
+        "tv/fonts/ZenKakuGothicNew-Regular",
+        "tv/fonts/ZenKakuGothicNew-Medium",
+        "tv/fonts/ZenKakuGothicNew-Bold",
     ):
-        res = client.get(f"/tv/fonts/{name}.woff2")
+        res = client.get(f"/{name}.woff2")
         assert res.status_code == 200
         assert res.content[:4] == b"wOF2"
 
