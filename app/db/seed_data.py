@@ -1,22 +1,14 @@
-"""初期データ(設計書 6章、ユーザー指示「部屋3・家電5・シーン3・許可アプリ」)。
+"""初期データ(設計書 6章、ユーザー指示「部屋・家電・シーン3」)。
 
 マイグレーション 0002 から使う。設計書に具体的な値がない家電の ID・名前・初期状態と
 シーンの中身は、この内容で確定した(Issue #6・#7)。
-設計書にある値: ac-living / pc-study / living / study(5.2)。
+設計書にある値: ac-living / living(5.2)。
+PC(pc-study)と書斎(study)は、PC 操作の機能を外したときに消した(マイグレーション 0004)。
 """
-
-from pathlib import Path
-
-import yaml
-
-from app.config import BASE_DIR
-
-APPS_YAML = BASE_DIR / "config" / "apps.yaml"
 
 ROOMS = [
     {"ROOM_ID": "living", "NAME": "リビング", "SORT_NO": 1},
     {"ROOM_ID": "bedroom", "NAME": "寝室", "SORT_NO": 2},
-    {"ROOM_ID": "study", "NAME": "書斎", "SORT_NO": 3},
 ]
 
 # (DEVICE_ID, ROOM_ID, NAME, DEVICE_TYPE, 初期状態)
@@ -31,13 +23,6 @@ DEVICES = [
     ),
     ("curtain-bedroom", "bedroom", "寝室のカーテン", "curtain", {"position": 100, "moving": False}),
     ("doorbell-living", "living", "ドアホン", "doorbell", {"last_ring_at": None}),
-    (
-        "pc-study",
-        "study",
-        "書斎のPC",
-        "pc",
-        {"volume": 40, "muted": False, "cpu_percent": 0.0, "memory_percent": 0.0},
-    ),
 ]
 
 SCENES = [
@@ -63,19 +48,3 @@ SETTINGS = {
     "HIGH_CONTRAST_FLG": False,
     "REDUCE_MOTION_FLG": False,
 }
-
-
-def load_apps(path: Path = APPS_YAML) -> list[dict]:
-    """config/apps.yaml を APP_SHORTCUTS の行に変換する。"""
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    device_id = data["device_id"]
-    return [
-        {
-            "APP_ID": app["id"],
-            "DEVICE_ID": device_id,
-            "NAME": app["name"],
-            "APP_NAME": app["app_name"],
-            "SORT_NO": i,
-        }
-        for i, app in enumerate(data["apps"], start=1)
-    ]

@@ -33,7 +33,7 @@ def factory(db_url):
 
 @pytest.fixture
 def service(factory, broker, clock):
-    return DeviceService.load(factory, broker, "demo", clock=clock)
+    return DeviceService.load(factory, broker, clock=clock)
 
 
 def make_client(db_url, mode="demo"):

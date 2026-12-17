@@ -3,12 +3,14 @@
 from datetime import UTC, datetime
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import inspect, select
 from sqlalchemy.dialects import oracle, sqlite
 from sqlalchemy.schema import CreateTable
 
-from app.config import APP_TZ
-from app.db import models, seed_data
+from app.config import APP_TZ, BASE_DIR
+from app.db import models
 from app.db.session import make_engine, make_session_factory, session_scope
 from app.db.types import Flag, JsonText, TZDateTime
 
@@ -19,7 +21,6 @@ TABLES = {
     "SCENES",
     "SCENE_ACTIONS",
     "NOTIFICATIONS",
-    "APP_SHORTCUTS",
     "PAIRED_CLIENTS",
     "SETTINGS",
 }
@@ -33,8 +34,8 @@ def session(db_url):
         yield s
 
 
-def test_migration_creates_nine_tables(db_url):
-    """マイグレーションで 6.1 の9テーブルができる。"""
+def test_migration_creates_eight_tables(db_url):
+    """マイグレーションで 6.1 の8テーブルができる。"""
     # Oracle は大文字の名前を小文字にそろえて返すので、大文字にして比べる
     names = {n.upper() for n in inspect(make_engine(db_url)).get_table_names()}
     names -= {"ALEMBIC_VERSION"}
@@ -50,15 +51,15 @@ def test_table_and_column_names_are_upper_and_within_30_chars():
 
 
 def test_seed_rooms(session):
-    """初期データの部屋が並び順で3つある。"""
+    """初期データの部屋が並び順で2つある。"""
     rooms = session.scalars(select(models.Room).order_by(models.Room.sort_no)).all()
-    assert [r.name for r in rooms] == ["リビング", "寝室", "書斎"]
+    assert [r.name for r in rooms] == ["リビング", "寝室"]
 
 
 def test_seed_devices(session):
-    """初期データの家電5台がオンラインで、日時は +09:00 で読める。"""
+    """初期データの家電4台がオンラインで、日時は +09:00 で読める。"""
     devices = session.scalars(select(models.Device).order_by(models.Device.sort_no)).all()
-    assert [d.device_type for d in devices] == ["light", "aircon", "curtain", "doorbell", "pc"]
+    assert [d.device_type for d in devices] == ["light", "aircon", "curtain", "doorbell"]
     assert all(d.online is True for d in devices)
     ac = session.get(models.Device, "ac-living")
     assert ac.state["target_temp"] == 26.0
@@ -72,13 +73,6 @@ def test_seed_scenes_and_actions(session):
     assert [a.seq_no for a in scenes[1].actions] == [1, 2, 3]
 
 
-def test_seed_apps_from_yaml(session):
-    """config/apps.yaml のアプリが APP_SHORTCUTS に登録されている。"""
-    apps = session.scalars(select(models.AppShortcut).order_by(models.AppShortcut.sort_no)).all()
-    assert [a.app_id for a in apps] == [row["APP_ID"] for row in seed_data.load_apps()]
-    assert all(a.device_id == "pc-study" for a in apps)
-
-
 def test_seed_settings_single_row(session):
     """SETTINGS は1行だけで、初期値が入っている。"""
     rows = session.scalars(select(models.Setting)).all()
@@ -87,15 +81,46 @@ def test_seed_settings_single_row(session):
     assert rows[0].high_contrast is False
 
 
-def test_load_apps_reads_given_yaml(tmp_path):
-    """load_apps が YAML を APP_SHORTCUTS の行の形に変える。"""
-    path = tmp_path / "apps.yaml"
-    path.write_text(
-        "device_id: pc-x\napps:\n  - {id: a, name: A, app_name: AppA}\n", encoding="utf-8"
-    )
-    assert seed_data.load_apps(path) == [
-        {"APP_ID": "a", "DEVICE_ID": "pc-x", "NAME": "A", "APP_NAME": "AppA", "SORT_NO": 1}
-    ]
+def test_migration_removes_pc_from_old_database(tmp_path):
+    """PC 操作があったころの DB から、PC・書斎・その履歴だけが消え、ほかの家電は残る(0004)。"""
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    cfg = Config(str(BASE_DIR / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    cfg.attributes["configure_logger"] = False
+    command.upgrade(cfg, "0003")
+    engine = make_engine(url)
+    log = 'INSERT INTO "DEVICE_STATE_LOGS" VALUES (?, ?, ?, ?, ?)'
+    at = "2026-12-01 00:00:00"
+    with engine.begin() as conn:
+        for sql, row in (
+            ('INSERT INTO "ROOMS" VALUES (?, ?, ?)', ("study", "書斎", 3)),
+            (
+                'INSERT INTO "DEVICES" VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                ("pc-study", "study", "書斎のPC", "pc", 1, '{"volume":40}', 5, at),
+            ),
+            (
+                'INSERT INTO "APP_SHORTCUTS" VALUES (?, ?, ?, ?, ?)',
+                ("keynote", "pc-study", "Keynote", "Keynote", 1),
+            ),
+            (log, (1, "pc-study", '{"volume":40}', "user", at)),
+            (log, (2, "light-living", '{"power":true}', "user", at)),
+        ):
+            conn.exec_driver_sql(sql, row)
+
+    command.upgrade(cfg, "head")
+
+    with make_session_factory(engine)() as s:
+        assert s.get(models.Device, "pc-study") is None
+        assert s.get(models.Room, "study") is None
+        assert s.get(models.Device, "light-living") is not None
+        assert s.scalars(select(models.DeviceStateLog.log_id)).all() == [2]
+    assert "APP_SHORTCUTS" not in inspect(engine).get_table_names()
+
+    command.downgrade(cfg, "base")  # 最初まで戻せる
+    assert set(inspect(make_engine(url)).get_table_names()) <= {
+        "alembic_version",
+        "sqlite_sequence",
+    }
 
 
 def test_identity_columns_autoincrement(session):

@@ -34,16 +34,14 @@ describe("家電の表示上の状態(3.3・8.1・8.3)", () => {
 		["カーテン 閉", device("curtain-bedroom", { state: { position: 0 } }), "idle", "閉"],
 		["カーテン 動作中", device("curtain-bedroom", { state: { position: 40, moving: true } }), "power", "動作中"],
 		["ドアホン", device("doorbell-living"), "idle", "待機中"],
-		["PC オンライン", device("pc-study"), "net", "オンライン"],
-		["PC ネットワーク切断(#51)", device("pc-study", { state: { network: false } }), "idle", "ネットワーク切断"],
 		["オフライン", device("light-living", { online: false, state: { power: true } }), "idle", "オフライン"],
 	])("%s", (_name, d, mode, label) => {
 		const st = statusOf(d);
 		expect([st.mode, st.label]).toEqual([mode, label]);
 	});
 
-	it("稼働中:照明・エアコンは ON、カーテンは開き具合 > 0、PC はオンライン。オフラインとドアホンは数えない", () => {
-		expect(devices().filter(isActive).map((d) => d.id)).toEqual(["curtain-bedroom", "pc-study"]);
+	it("稼働中:照明・エアコンは ON、カーテンは開き具合 > 0。オフラインとドアホンは数えない", () => {
+		expect(devices().filter(isActive).map((d) => d.id)).toEqual(["curtain-bedroom"]);
 		expect(isActive(device("light-living", { state: { power: true } }))).toBe(true);
 		expect(isActive(device("light-living", { online: false, state: { power: true } }))).toBe(false);
 		expect(isActive(device("curtain-bedroom", { state: { position: 0 } }))).toBe(false);
@@ -58,11 +56,9 @@ describe("家電の表示上の状態(3.3・8.1・8.3)", () => {
 describe("家電カード", () => {
 	beforeEach(() => renderHomeFixture());
 
-	it("API の並び順で5枚。PC は2列分の幅で、実機バッジがある", () => {
+	it("API の並び順で4枚", () => {
 		const ids = Array.from(document.querySelectorAll("#device-cards .card")).map((c) => c.getAttribute("data-id"));
-		expect(ids).toEqual(["light-living", "ac-living", "curtain-bedroom", "doorbell-living", "pc-study"]);
-		expect(card("pc-study").classList.contains("card--wide")).toBe(true);
-		expect(card("pc-study").querySelector(".chip").textContent).toBe("実機");
+		expect(ids).toEqual(["light-living", "ac-living", "curtain-bedroom", "doorbell-living"]);
 	});
 
 	it("エアコン:部屋名とモード、設定温度、室温", () => {
@@ -77,18 +73,6 @@ describe("家電カード", () => {
 		expect(card("light-living").querySelector(".metric__value").textContent).toBe("100%");
 		expect(card("curtain-bedroom").classList.contains("card--power")).toBe(true);
 		expect(card("curtain-bedroom").querySelector(".bar__fill").style.getPropertyValue("--value")).toBe("1");
-	});
-
-	it("PC:CPU・メモリのリング、音量。スマホの台数は API がないので —(Q-UI-03)", () => {
-		const c = card("pc-study");
-		expect(Array.from(c.querySelectorAll(".ring__text")).map((t) => t.textContent)).toEqual(["12.5%", "63%"]);
-		expect(c.querySelector(".ring__value").getAttribute("stroke-dasharray")).toBe("34.6 276.5");
-		expect(Array.from(c.querySelectorAll(".pc-meta__row")).map((r) => r.textContent)).toEqual(["音量 40", "スマホ接続 —"]);
-	});
-
-	it("PC がミュートなら「ミュート」と出す", () => {
-		updateCard(card("pc-study"), device("pc-study", { state: { muted: true } }), "書斎");
-		expect(card("pc-study").querySelector(".pc-meta__row").textContent).toBe("ミュート 40");
 	});
 
 	it("オフラインの家電はグレー表示で、カードはフォーカスできるまま(8.1)", () => {
@@ -140,21 +124,21 @@ describe("部屋タブ", () => {
 
 	it("「すべて」+ 部屋。それぞれの家電の台数", () => {
 		const tabs = Array.from(document.querySelectorAll("#room-tabs .tab"));
-		expect(tabs.map((t) => t.textContent)).toEqual(["すべて5", "リビング3", "寝室1", "書斎1"]);
+		expect(tabs.map((t) => t.textContent)).toEqual(["すべて4", "リビング3", "寝室1"]);
 		expect(tabs[0].getAttribute("aria-selected")).toBe("true");
 	});
 
 	it("描き直しても選択中の部屋と、絞り込みを保つ", () => {
-		document.querySelectorAll("#room-tabs .tab").forEach((t) => t.setAttribute("aria-selected", String(t.getAttribute("data-room") === "study")));
+		document.querySelectorAll("#room-tabs .tab").forEach((t) => t.setAttribute("aria-selected", String(t.getAttribute("data-room") === "bedroom")));
 		renderTabs(document, ROOMS, devices());
 		renderCards(document, devices(), ROOMS);
-		expect(document.querySelector('#room-tabs .tab[aria-selected="true"]').getAttribute("data-room")).toBe("study");
-		expect(Array.from(document.querySelectorAll("#device-cards .card")).filter((c) => !c.hidden).map((c) => c.getAttribute("data-id"))).toEqual(["pc-study"]);
+		expect(document.querySelector('#room-tabs .tab[aria-selected="true"]').getAttribute("data-room")).toBe("bedroom");
+		expect(Array.from(document.querySelectorAll("#device-cards .card")).filter((c) => !c.hidden).map((c) => c.getAttribute("data-id"))).toEqual(["curtain-bedroom"]);
 	});
 
 	it("選択中の部屋がなくなったら「すべて」に戻る", () => {
-		document.querySelectorAll("#room-tabs .tab").forEach((t) => t.setAttribute("aria-selected", String(t.getAttribute("data-room") === "study")));
-		renderTabs(document, ROOMS.slice(0, 2), devices());
+		document.querySelectorAll("#room-tabs .tab").forEach((t) => t.setAttribute("aria-selected", String(t.getAttribute("data-room") === "bedroom")));
+		renderTabs(document, ROOMS.slice(0, 1), devices());
 		expect(document.querySelector('#room-tabs .tab[aria-selected="true"]').getAttribute("data-room")).toBe("all");
 	});
 });
@@ -219,10 +203,10 @@ describe("天気・時計・稼働中の台数・未読数", () => {
 		expect(document.getElementById("greeting").textContent).toBe("おはようございます");
 	});
 
-	it("5台中 2台が稼働中", () => {
+	it("4台中 1台が稼働中", () => {
 		renderSummary(document, devices());
-		expect(document.getElementById("total").textContent).toBe("5");
-		expect(document.getElementById("active").textContent).toBe("2");
+		expect(document.getElementById("total").textContent).toBe("4");
+		expect(document.getElementById("active").textContent).toBe("1");
 	});
 
 	it("未読数のバッジ。0件なら隠す", () => {

@@ -2,7 +2,7 @@
 
 設計書 6.2 で「docs/db/tables.md に同じ形式で記載する」としている3テーブルの列定義です。型と名前は 6.3 の Oracle 互換の方針に従います。
 
-- 他の6テーブル(DEVICES・DEVICE_STATE_LOGS・SCENE_ACTIONS・NOTIFICATIONS・APP_SHORTCUTS・PAIRED_CLIENTS)は設計書 6.2 にあります
+- 他の5テーブル(DEVICES・DEVICE_STATE_LOGS・SCENE_ACTIONS・NOTIFICATIONS・PAIRED_CLIENTS)は設計書 6.2 にあります
 - 実装:app/db/models.py、app/db/migrations/versions/0001_create_tables.py
 - 経緯:Issue #5(docs/questions.md Q-DB-01)
 

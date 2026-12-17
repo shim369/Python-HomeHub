@@ -5,12 +5,11 @@ import { focusedName, press, renderHomeFixture, startHome, visibleCards } from "
 
 // 「すべて」のときの家電カードの並び(3列):
 //   照明   エアコン  カーテン
-//   ドアホン [   PC(2列分)   ]
+//   ドアホン
 const LIGHT = "リビングの照明";
 const AIRCON = "リビングのエアコン";
 const CURTAIN = "寝室のカーテン";
 const DOORBELL = "ドアホン";
-const PC = "書斎のPC";
 
 let home;
 beforeEach(() => {
@@ -41,21 +40,21 @@ describe("4.3 家電カード", () => {
 	it("→・↓ で家電カードの中を動く", () => {
 		press(home, "right");
 		expect(focusedName(home)).toBe(AIRCON);
-		press(home, "right", "down");
-		expect(focusedName(home)).toBe(PC);
-		press(home, "left");
+		press(home, "right");
+		expect(focusedName(home)).toBe(CURTAIN);
+		press(home, "left", "left", "down");
 		expect(focusedName(home)).toBe(DOORBELL);
 	});
 
-	it("PC は2列分:エアコン・カーテンのどちらからも↓で入れ、PC から↑は2列目のエアコン", () => {
+	it("同じ列の下にカードがなければ、左側の一番近いカード(ドアホン)に移る", () => {
 		goToCard(AIRCON);
 		press(home, "down");
-		expect(focusedName(home)).toBe(PC);
+		expect(focusedName(home)).toBe(DOORBELL);
 		press(home, "up");
-		expect(focusedName(home)).toBe(AIRCON);
+		expect(focusedName(home)).toBe(LIGHT);
 		goToCard(CURTAIN);
 		press(home, "down");
-		expect(focusedName(home)).toBe(PC);
+		expect(focusedName(home)).toBe(DOORBELL);
 	});
 
 	it("1行目の↑は部屋タブ(選択中の部屋)", () => {
@@ -68,16 +67,13 @@ describe("4.3 家電カード", () => {
 		expect(focusedName(home)).toBe("外出");
 	});
 
-	it("最終行の↓・3列目の→・PC の→は動かない", () => {
+	it("最終行の↓・→と、3列目の→は動かない", () => {
 		goToCard(DOORBELL);
-		press(home, "down");
+		press(home, "down", "right");
 		expect(focusedName(home)).toBe(DOORBELL);
 		goToCard(CURTAIN);
 		press(home, "right");
 		expect(focusedName(home)).toBe(CURTAIN);
-		goToCard(PC);
-		press(home, "right", "down");
-		expect(focusedName(home)).toBe(PC);
 	});
 });
 
@@ -92,16 +88,16 @@ describe("4.3 部屋タブ", () => {
 	});
 
 	it("右端の→は通知ボタン", () => {
-		press(home, "right", "right", "right", "right");
+		press(home, "right", "right", "right");
 		expect(focusedName(home)).toBe("通知");
 	});
 
 	it("↓は、最後に選んでいた家電カード(まだなければ左上)", () => {
 		press(home, "down");
 		expect(focusedName(home)).toBe(LIGHT);
-		goToCard(PC);
+		goToCard(CURTAIN);
 		press(home, "up", "down");
-		expect(focusedName(home)).toBe(PC);
+		expect(focusedName(home)).toBe(CURTAIN);
 	});
 
 	it("決定で下のカードをその部屋に切り替える。フォーカスは動かない", () => {
@@ -111,15 +107,13 @@ describe("4.3 部屋タブ", () => {
 		expect(document.querySelectorAll('.tab[aria-selected="true"]')).toHaveLength(1);
 		press(home, "right", "enter");
 		expect(visibleCards()).toEqual([CURTAIN]);
-		press(home, "right", "enter");
-		expect(visibleCards()).toEqual([PC]);
-		press(home, "left", "left", "left", "enter");
-		expect(visibleCards()).toHaveLength(5);
+		press(home, "left", "left", "enter");
+		expect(visibleCards()).toHaveLength(4);
 	});
 
 	it("切り替えで隠れたカードの記憶は使わず、見えている先頭のカードに入る", () => {
-		press(home, "right", "right", "right", "enter", "down");
-		expect(focusedName(home)).toBe(PC);
+		press(home, "right", "right", "enter", "down");
+		expect(focusedName(home)).toBe(CURTAIN);
 	});
 
 	it("カードから↑で戻ると、選択中の部屋のタブに入る", () => {
@@ -128,14 +122,14 @@ describe("4.3 部屋タブ", () => {
 	});
 
 	it("決定した部屋で、カードの↑も選択中の部屋に戻る(カードが少なくても)", () => {
-		press(home, "right", "right", "right", "enter", "down");
+		press(home, "right", "right", "enter", "down");
 		press(home, "up");
-		expect(focusedName(home)).toBe("書斎");
+		expect(focusedName(home)).toBe("寝室");
 	});
 });
 
 describe("4.3 通知・設定ボタン", () => {
-	beforeEach(() => press(home, "up", "right", "right", "right", "right"));
+	beforeEach(() => press(home, "up", "right", "right", "right"));
 
 	it("右端でない→はグループ内、右端の→と↑は動かない", () => {
 		expect(focusedName(home)).toBe("通知");
@@ -150,11 +144,11 @@ describe("4.3 通知・設定ボタン", () => {
 		expect(focusedName(home)).toBe(LIGHT);
 	});
 
-	it("←は左端なら部屋タブ。初めては右端の書斎(Q-UI-01)、入ったことがあればその部屋タブ", () => {
+	it("←は左端なら部屋タブ。初めては右端の寝室(Q-UI-01)、入ったことがあればその部屋タブ", () => {
 		home = startHome();
 		home.focusElement(document.querySelector(".icon-btn"));
 		press(home, "left");
-		expect(focusedName(home)).toBe("書斎");
+		expect(focusedName(home)).toBe("寝室");
 		home.focusElement(document.querySelectorAll(".tab")[1]);
 		home.focusElement(document.querySelector(".icon-btn"));
 		press(home, "left");

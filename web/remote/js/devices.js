@@ -1,5 +1,5 @@
 /**
- * SC-09 スマホリモコンの家電タブ(設計書 3.5)。
+ * SC-09 スマホリモコン(設計書 3.5)。
  *
  * 部屋ごとに家電を並べ、電源の ON/OFF だけを操作できる(電源のある照明・エアコン)。細かい操作は TV で行う。
  * 下にシーンのボタンを並べる(API-06)。
@@ -21,15 +21,13 @@ export function statusText(device) {
 			return s.power ? "ON · " + Number(s.target_temp).toFixed(1) + "℃" : "OFF · 室温 " + Number(s.current_temp).toFixed(1) + "℃";
 		case "curtain":
 			return s.moving ? "動作中" : "開き具合 " + s.position + "%";
-		case "pc":
-			return "オンライン";
 		default:
 			return "待機中";
 	}
 }
 
 /**
- * 家電タブを作る。
+ * 家電とシーンの一覧を作る。
  * @param {Document} doc
  * @param {object} deps
  * @param {object} deps.api
@@ -37,10 +35,10 @@ export function statusText(device) {
  * @param {object} deps.message ui.js の createMessage
  * @param {Navigator} [deps.nav] 振動(テスト用)
  */
-export function createDevicesTab(doc, deps) {
+export function createDevicesPanel(doc, deps) {
 	var api = deps.api;
 	var store = deps.store;
-	var root = doc.getElementById("tab-devices");
+	var root = doc.getElementById("devices");
 
 	function togglePower(device, target) {
 		var next = !device.state.power;
@@ -113,11 +111,7 @@ export function createDevicesTab(doc, deps) {
 		root.appendChild(append(el(doc, "section", "panel"), [el(doc, "h2", "panel__title", "シーン"), scenes]));
 	}
 
-	store.subscribe(function (change, payload) {
-		// CPU・メモリは2秒ごとに届くので、PC の変化では描き直さない(表示が変わらないため)
-		if (change === "device" && payload.type === "pc") {
-			return;
-		}
+	store.subscribe(function (change) {
 		if (change === "device" || change === "devices" || change === "rooms" || change === "scenes") {
 			render();
 		}

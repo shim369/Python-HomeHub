@@ -23,9 +23,6 @@ var SCENE_UI = {
 /** シーン列に出すシーンの数(3.3:3つ + 「すべて」) */
 export var SCENES_ON_HOME = 3;
 
-/** CPU・メモリのリングの円周(2πr、r=44) */
-var RING_CIRCUMFERENCE = 276.5;
-
 var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 /**
@@ -74,7 +71,7 @@ function setClasses(node, classes) {
 
 /**
  * 家電の表示上の状態(3.3・8.1・8.3)。
- * @returns {{mode: string, label: string, offline: boolean}} mode は power(暖色)/ net(緑)/ idle(灰色)
+ * @returns {{mode: string, label: string, offline: boolean}} mode は power(暖色)/ idle(灰色)
  */
 export function statusOf(device) {
 	var s = device.state || {};
@@ -90,19 +87,13 @@ export function statusOf(device) {
 			var label = s.moving ? "動作中" : open ? "開" : "閉";
 			return { mode: open ? "power" : "idle", label: label, offline: false };
 		}
-		case "pc":
-			// Mac がネットワークにつながっていなければ灰色で「ネットワーク切断」(操作はできる。#51)
-			if (s.network === false) {
-				return { mode: "idle", label: "ネットワーク切断", offline: false };
-			}
-			return { mode: "net", label: "オンライン", offline: false };
 		default:
 			return { mode: "idle", label: "待機中", offline: false };
 	}
 }
 
 /**
- * 稼働中か(3.3:照明・エアコンは電源ON、カーテンは開き具合が0%より大きい、PCはオンライン)。
+ * 稼働中か(3.3:照明・エアコンは電源ON、カーテンは開き具合が0%より大きい)。
  * オフラインの家電は稼働中に数えない。
  */
 export function isActive(device) {
@@ -116,8 +107,6 @@ export function isActive(device) {
 			return Boolean(s.power);
 		case "curtain":
 			return s.position > 0;
-		case "pc":
-			return true;
 		default:
 			return false;
 	}
@@ -153,20 +142,6 @@ function bar(doc, value) {
 	return append(el(doc, "span", "bar"), [fill]);
 }
 
-/** CPU・メモリのリング */
-function ring(doc, label, percent) {
-	var chart = el(doc, "span", "ring__chart");
-	chart.innerHTML =
-		'<svg viewBox="0 0 104 104" aria-hidden="true"><circle class="ring__track" cx="52" cy="52" r="44"/>' +
-		'<circle class="ring__value" cx="52" cy="52" r="44"/></svg>';
-	var dash = ((RING_CIRCUMFERENCE * Math.max(0, Math.min(100, Number(percent)))) / 100).toFixed(1);
-	chart.querySelector(".ring__value").setAttribute("stroke-dasharray", dash + " " + RING_CIRCUMFERENCE);
-	var text = el(doc, "span", "ring__text num", Number(percent).toFixed(Number(percent) % 1 === 0 ? 0 : 1));
-	text.appendChild(el(doc, "small", null, "%"));
-	chart.appendChild(text);
-	return append(el(doc, "span", "ring"), [chart, el(doc, "span", "ring__label", label)]);
-}
-
 /** 家電の種類ごとのカードの中身。読み上げ用の説明(aria-label の後半)も返す */
 function cardBody(doc, device, roomName) {
 	var s = device.state || {};
@@ -194,26 +169,6 @@ function cardBody(doc, device, roomName) {
 			append(body, [title(doc, device.name, roomName), stackD]);
 			return { body: body, label: "最後の呼び出し " + last };
 		}
-		case "pc": {
-			var volumeRow = append(el(doc, "span", "pc-meta__row"), [
-				icon(doc, s.muted ? "muted" : "volume"),
-				doc.createTextNode(s.muted ? "ミュート " : "音量 "),
-				el(doc, "b", "num", s.volume),
-			]);
-			// 接続中のスマホの台数(API-17)は renderPhoneCount で入れる。読み込むまでは「—」
-			var phoneRow = append(el(doc, "span", "pc-meta__row"), [icon(doc, "phone"), doc.createTextNode("スマホ接続 "), el(doc, "b", "num pc-phones", "—")]);
-			var stats = append(el(doc, "span", "pc-stats"), [
-				ring(doc, "CPU", s.cpu_percent),
-				ring(doc, "メモリ", s.memory_percent),
-				el(doc, "span", "divider"),
-				append(el(doc, "span", "pc-meta"), [volumeRow, phoneRow]),
-			]);
-			append(body, [append(el(doc, "span", "pc-row"), [title(doc, device.name, roomName), stats])]);
-			return {
-				body: body,
-				label: "CPU" + s.cpu_percent + "% メモリ" + s.memory_percent + "% " + (s.muted ? "ミュート" : "音量" + s.volume),
-			};
-		}
 		default:
 			append(body, [title(doc, device.name, roomName)]);
 			return { body: body, label: "" };
@@ -238,22 +193,13 @@ export function updateCard(card, device, roomName) {
 	var doc = card.ownerDocument;
 	var st = statusOf(device);
 	var classes = ["card", "card--" + st.mode];
-	if (device.type === "pc") {
-		classes.push("card--wide"); // PC のカードは2列分の幅(3.3)
-	}
 	if (st.offline) {
 		classes.push("is-offline"); // オフラインはグレー表示(8.1)
 	}
 	setClasses(card, classes);
 
 	var badges = el(doc, "span", "card__badges");
-	if (device.type === "pc") {
-		badges.appendChild(el(doc, "span", "chip", "実機"));
-	}
 	var pill = el(doc, "span", "pill");
-	if (st.mode === "net") {
-		pill.appendChild(el(doc, "span", "dot"));
-	}
 	pill.appendChild(doc.createTextNode(st.label));
 	badges.appendChild(pill);
 
@@ -272,7 +218,7 @@ export function updateCard(card, device, roomName) {
 		"data-hint",
 		device.type === "doorbell" ? device.name + "の履歴を見る" : device.name + "を操作する",
 	);
-	card.setAttribute("aria-label", [device.name, device.type === "pc" ? "実機" : "", st.label, content.label].filter(Boolean).join(" "));
+	card.setAttribute("aria-label", [device.name, st.label, content.label].filter(Boolean).join(" "));
 }
 
 /**
@@ -322,17 +268,6 @@ export function renderCards(doc, devices, rooms) {
 		},
 	);
 	applyRoomFilter(doc, selectedRoom(doc));
-}
-
-/**
- * PC のカードに、接続中のスマホの台数を入れる(3.3)。
- * @param {Document} doc
- * @param {number|null} count API-17 の件数。読み込めていなければ null(「—」)
- */
-export function renderPhoneCount(doc, count) {
-	Array.prototype.forEach.call(doc.querySelectorAll("#device-cards .pc-phones"), function (node) {
-		node.textContent = count === null || count === undefined ? "—" : String(count);
-	});
 }
 
 // ---------------------------------------------------------------- 部屋タブ
@@ -474,7 +409,7 @@ export function renderClock(doc, now) {
 	doc.getElementById("greeting").textContent = greetingOf(now.getHours());
 }
 
-/** 「5台中 2台が稼働中」を描く */
+/** 「4台中 1台が稼働中」を描く */
 export function renderSummary(doc, devices) {
 	doc.getElementById("total").textContent = String(devices.length);
 	doc.getElementById("active").textContent = String(devices.filter(isActive).length);

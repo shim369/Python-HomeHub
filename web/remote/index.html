@@ -45,21 +45,11 @@
 
 	<!-- ===== SC-09 スマホリモコン ===== -->
 	<div class="remote" id="remote" hidden>
-		<main class="tab-panel" id="tab-pc" role="tabpanel" aria-label="PC"></main>
-		<main class="tab-panel" id="tab-devices" role="tabpanel" aria-label="家電" hidden></main>
+		<main class="panels" id="devices" aria-label="家電"></main>
 
 		<!-- 失敗したときの理由など(8.1「スマホは画面下部」) -->
 		<p class="message" id="message" role="status" aria-live="polite" hidden></p>
-
-		<!-- 下端のタブ -->
-		<nav class="tabbar" role="tablist" aria-label="切り替え">
-			<button class="tabbar__tab" type="button" role="tab" aria-selected="true" aria-controls="tab-pc">PC</button>
-			<button class="tabbar__tab" type="button" role="tab" aria-selected="false" aria-controls="tab-devices">家電</button>
-		</nav>
 	</div>
-
-	<!-- 確認ダイアログ(スリープ。SEC-06) -->
-	<div class="confirm" id="confirm" role="dialog" aria-modal="true" hidden><div class="confirm__box"></div></div>
 
 	<script type="module" src="js/main.js"></script>
 </body>

@@ -1,4 +1,4 @@
-"""ペアリング・認証・セキュリティ(5.4・10.1・10.4)と、API-10・開発用 API・古いデータの削除のテスト。
+"""ペアリング・認証・セキュリティ(5.4・10.1・10.4)と、開発用 API・古いデータの削除のテスト。
 
 local モードで、接続元を PC 自身(127.0.0.1)・スマホ(192.168.1.20)・
 LAN の外(203.0.113.5)にして確かめる。
@@ -233,72 +233,15 @@ def test_rate_limiter_window():
     assert limiter.hit("a")
 
 
-class TestCommands:
-    def test_slide_and_log(self, app, pc):
-        """API-10 受け付けたら 202 と {"accepted": true}。履歴に残す。"""
-        res = pc.post("/api/v1/devices/pc-study/commands", json={"command": "slide_next"})
-        assert res.status_code == 202 and res.json() == {"accepted": True}
-        with app.state.session_factory() as s:
-            [log] = s.scalars(select(DeviceStateLog)).all()
-        assert log.changed == {"command": "slide_next", "params": {}}
-        assert log.source == "user"
-
-    def test_app_launch_allowed_and_logged_as_remote(self, app, pc, phone):
-        """許可したアプリは起動できる。スマホからの操作は履歴の SOURCE が remote。"""
-        token = pair_phone(pc, phone)["token"]
-        res = phone.post(
-            "/api/v1/devices/pc-study/commands",
-            json={"command": "app_launch", "params": {"app_id": "keynote"}},
-            headers=auth(token),
-        )
-        assert res.status_code == 202
-        driver = app.state.device_service.get_driver("pc-study")
-        assert driver.executed_commands == [
-            ("app_launch", {"app_id": "keynote", "app_name": "Keynote"})
-        ]
-        with app.state.session_factory() as s:
-            assert s.scalars(select(DeviceStateLog.source)).all() == ["remote"]
-
-    @pytest.mark.parametrize(
-        ("body", "status", "code"),
-        [
-            ({"command": "app_launch", "params": {"app_id": "terminal"}}, 403, "FORBIDDEN"),
-            (
-                {"command": "app_launch", "params": {"app_id": "../../bin/sh"}},
-                400,
-                "VALIDATION_ERROR",
-            ),
-            ({"command": "app_launch", "params": {}}, 400, "VALIDATION_ERROR"),
-            ({"command": "slide_next", "params": {"key": "a"}}, 400, "VALIDATION_ERROR"),
-            ({"command": "type_text"}, 400, "VALIDATION_ERROR"),
-        ],
+def test_phone_operation_is_logged_as_remote(app, pc, phone):
+    """スマホからの操作は、履歴の SOURCE が remote になる(6.2)。"""
+    token = pair_phone(pc, phone)["token"]
+    res = phone.patch(
+        "/api/v1/devices/light-living/state", json={"power": True}, headers=auth(token)
     )
-    def test_rejected(self, app, pc, body, status, code):
-        """許可リストにないアプリ・パスを含む値・未定義のコマンドは拒否し、ドライバを呼ばない(SEC-04・05)。"""
-        res = pc.post("/api/v1/devices/pc-study/commands", json=body)
-        assert (res.status_code, res.json()["error"]["code"]) == (status, code)
-        assert app.state.device_service.get_driver("pc-study").executed_commands == []
-
-    def test_not_pc(self, pc):
-        """PC 以外の家電にはコマンドを送れない。"""
-        assert (
-            pc.post("/api/v1/devices/ac-living/commands", json={"command": "sleep"}).status_code
-            == 400
-        )
-
-    def test_sleep_limit(self, pc):
-        """スリープ・アプリ起動は1分に3回まで。4回目は 429(SEC-06)。"""
-        codes = [
-            pc.post("/api/v1/devices/pc-study/commands", json={"command": "sleep"}).status_code
-            for _ in range(4)
-        ]
-        assert codes == [202, 202, 202, 429]
-
-    def test_offline_pc(self, pc):
-        """オフラインの PC は 503 DEVICE_OFFLINE。"""
-        pc.put("/api/v1/dev/devices/pc-study/online", json={"online": False})
-        res = pc.post("/api/v1/devices/pc-study/commands", json={"command": "slide_next"})
-        assert res.json()["error"]["code"] == "DEVICE_OFFLINE"
+    assert res.status_code == 200
+    with app.state.session_factory() as s:
+        assert s.scalars(select(DeviceStateLog.source)).all() == ["remote"]
 
 
 class TestDevApi:
@@ -362,14 +305,9 @@ class TestDevReset:
             )
             pin = client.post("/api/v1/pairing/pin").json()["pin"]
             client.post("/api/v1/pairing", json={"pin": pin, "name": "x"})
-            for _ in range(3):
-                client.post("/api/v1/devices/pc-study/commands", json={"command": "sleep"})
-            assert (
-                client.post(
-                    "/api/v1/devices/pc-study/commands", json={"command": "sleep"}
-                ).status_code
-                == 429
-            )
+            app.state.update_limiter._limit = 4  # ここまでの4回(開発用 API は数えない)で上限にする
+            power = {"json": {"power": True}}
+            assert client.patch("/api/v1/devices/light-living/state", **power).status_code == 429
 
             assert client.post("/api/v1/dev/reset").status_code == 204
 
@@ -378,8 +316,7 @@ class TestDevReset:
             assert client.get("/api/v1/pairing/clients").json() == []
             # PIN は取り消されている
             assert client.post("/api/v1/pairing", json={"pin": pin}).status_code == 422
-            res = client.post("/api/v1/devices/pc-study/commands", json={"command": "sleep"})
-            assert res.status_code == 202
+            assert client.patch("/api/v1/devices/light-living/state", **power).status_code == 200
 
 
 def test_dev_api_is_not_rate_limited(app):

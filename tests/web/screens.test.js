@@ -347,12 +347,13 @@ describe("SC-02 家電操作", () => {
 		expect(root.querySelectorAll(".history__item")).toHaveLength(1);
 	});
 
-	it("PC:音量は 5 ずつ。閉じるときは、まだ送っていない変更を送る", () => {
-		const { api, root } = open("pc-study");
-		expect(focused(root)).toContain("音量");
-		router.handleAction("right", false);
+	it("閉じるときは、まだ送っていない変更を送る", () => {
+		const { api, root } = open("light-living");
+		router.handleAction("down", false);
+		expect(focused(root)).toContain("明るさ");
+		router.handleAction("left", false);
 		router.handleAction("back", false);
-		expect(api.updateDeviceState).toHaveBeenCalledWith("pc-study", { volume: 45 });
+		expect(api.updateDeviceState).toHaveBeenCalledWith("light-living", { brightness: 90 });
 		expect(router.depth()).toBe(1);
 	});
 
@@ -385,9 +386,9 @@ describe("SC-02 家電操作", () => {
 	});
 
 	it("描き直しても「戻る」は1つだけで、選んでいれば選んだまま", () => {
-		const { root } = open("pc-study");
+		const { root } = open("light-living");
 		router.handleAction("up", false);
-		store.applyDeviceState({ id: "pc-study", state: { cpu_percent: 50 } });
+		store.applyDeviceState({ id: "light-living", state: { brightness: 50 } });
 		expect(root.querySelectorAll(".back-button")).toHaveLength(1);
 		expect(focused(root)).toBe("戻る");
 	});
@@ -398,9 +399,9 @@ describe("SC-02 家電操作", () => {
 	});
 
 	it("SSE で状態が変わったら描き直す", () => {
-		const { root } = open("pc-study");
-		store.applyDeviceState({ id: "pc-study", state: { cpu_percent: 99 } });
-		expect(root.querySelector(".metrics__value").textContent).toBe("99.0%");
+		const { root } = open("light-living");
+		store.applyDeviceState({ id: "light-living", state: { brightness: 70 } });
+		expect(root.querySelector(".slider__value").textContent).toBe("70%");
 	});
 });
 
@@ -564,7 +565,6 @@ describe("ui.js", () => {
 	it("エラーを 8.1 の文言にする", () => {
 		expect(errorMessage({ code: "DEVICE_BUSY" }, "寝室のカーテン")).toBe("寝室のカーテンが動作中です。少し待ってから操作してください");
 		expect(errorMessage({ code: "DEVICE_OFFLINE" })).toBe("家電に接続できません");
-		expect(errorMessage({ code: "PC_CONTROL_UNAVAILABLE" })).toBe("PCでこの操作を実行できませんでした");
 		expect(errorMessage({ code: "RATE_LIMITED" })).toBe("操作が多すぎます。少し待ってください");
 		expect(errorMessage({ code: "VALIDATION_ERROR" })).toBeNull();
 		expect(errorMessage({ code: "NETWORK_ERROR" })).toBe("操作できませんでした。もう一度お試しください");
@@ -575,7 +575,6 @@ describe("ui.js", () => {
 		expect(describeChanges({ mode: "heat", target_temp: 22 })).toBe("暖房・22.0℃");
 		expect(describeChanges({ position: 0 })).toBe("閉める");
 		expect(describeChanges({ position: 100 })).toBe("開ける");
-		expect(describeChanges({ volume: 10, muted: true })).toBe("音量10・ミュート");
-		expect(describeChanges({ muted: false, foo: 1 })).toBe("ミュート解除・foo=1");
+		expect(describeChanges({ foo: 1 })).toBe("foo=1");
 	});
 });

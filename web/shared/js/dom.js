@@ -47,8 +47,6 @@ export function errorMessage(error, name) {
 			return (name || "家電") + "に接続できません";
 		case "DEVICE_BUSY":
 			return (name || "家電") + "が動作中です。少し待ってから操作してください";
-		case "PC_CONTROL_UNAVAILABLE":
-			return "PCでこの操作を実行できませんでした";
 		case "RATE_LIMITED":
 			return "操作が多すぎます。少し待ってください";
 		case "VALIDATION_ERROR":

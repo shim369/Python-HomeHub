@@ -195,17 +195,6 @@ export function createApi(options) {
 		health: function () {
 			return request("GET", "/health");
 		},
-		/** API-10 コマンドの実行(slide_next・app_launch・sleep など) */
-		runCommand: function (deviceId, command, params) {
-			return request("POST", "/devices/" + encodeURIComponent(deviceId) + "/commands", {
-				command: command,
-				params: params || {},
-			});
-		},
-		/** API-14 起動を許可したアプリの一覧 */
-		getApps: function (deviceId) {
-			return request("GET", "/devices/" + encodeURIComponent(deviceId) + "/apps");
-		},
 		/** API-15 ペアリング用 PIN の発行(PC 自身からのみ) */
 		issuePin: function () {
 			return request("POST", "/pairing/pin");

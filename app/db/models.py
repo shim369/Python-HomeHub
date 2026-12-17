@@ -38,7 +38,7 @@ class Room(Base):
 
 
 class Device(Base):
-    """DEVICES 家電(PCを含む)と現在の状態(6.2)。"""
+    """DEVICES 家電と現在の状態(6.2)。"""
 
     __tablename__ = "DEVICES"
 
@@ -55,7 +55,7 @@ class Device(Base):
 
 
 class DeviceStateLog(Base):
-    """DEVICE_STATE_LOGS 状態変更とコマンド実行の履歴(6.2)。"""
+    """DEVICE_STATE_LOGS 状態変更の履歴(6.2)。"""
 
     __tablename__ = "DEVICE_STATE_LOGS"
     __table_args__ = {"sqlite_autoincrement": True}
@@ -112,18 +112,6 @@ class Notification(Base):
     message: Mapped[str] = mapped_column("MESSAGE", String(200))
     read: Mapped[bool] = mapped_column("READ_FLG", Flag())
     created_at: Mapped[datetime] = mapped_column("CREATED_AT", TZDateTime())
-
-
-class AppShortcut(Base):
-    """APP_SHORTCUTS PCで起動を許可するアプリ(6.2)。"""
-
-    __tablename__ = "APP_SHORTCUTS"
-
-    app_id: Mapped[str] = mapped_column("APP_ID", String(32), primary_key=True)
-    device_id: Mapped[str] = mapped_column("DEVICE_ID", String(32), ForeignKey("DEVICES.DEVICE_ID"))
-    name: Mapped[str] = mapped_column("NAME", String(50))
-    app_name: Mapped[str] = mapped_column("APP_NAME", String(100))
-    sort_no: Mapped[int] = mapped_column("SORT_NO", Number(4))
 
 
 class PairedClient(Base):

@@ -58,8 +58,3 @@ test("IT-DEV-012 ドアホン:鳴ったら、最後に鳴った日時と履歴�
 	await expect(page.locator("#screen-device .history__item")).toHaveCount(1);
 	await expect(page.locator(".doorbell-display__value")).not.toHaveText("まだ鳴っていません");
 });
-
-test("IT-DEV-013 PC:音量は←→で5ずつ", async ({ page, request }) => {
-	await press(page, "ArrowRight", "ArrowDown", "Enter", "ArrowRight");
-	await expect.poll(async () => (await state(request, "pc-study")).volume).toBe(45);
-});

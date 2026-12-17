@@ -11,7 +11,6 @@ import { createFocusManager } from "../focus.js";
 import {
 	applyRoomFilter,
 	renderCards,
-	renderPhoneCount,
 	renderClock,
 	renderScenes,
 	renderSummary,
@@ -26,9 +25,6 @@ export var CLOCK_INTERVAL_MS = 10 * 1000;
 
 /** 天気を取り直す間隔(サーバのキャッシュと同じ 10分。7.4) */
 export var WEATHER_INTERVAL_MS = 10 * 60 * 1000;
-
-/** 接続中のスマホの台数を取り直す間隔 */
-export var PHONES_INTERVAL_MS = 10 * 1000;
 
 /**
  * ホーム画面のフォーカスと操作を作る。
@@ -107,10 +103,6 @@ export function createHomeScreen(doc, options) {
 			cards: {
 				items: cards,
 				columns: 3,
-				// PC のカードは2列分の幅(3.3)。2列目と3列目の両方の位置として扱う(4.3)
-				span: function (el) {
-					return el.classList.contains("card--wide") ? 2 : 1;
-				},
 				edges: { up: "tabs", left: "scenes" },
 				entry: function () {
 					return 0; // 1行目の左端(1列目の一番上)
@@ -216,7 +208,6 @@ export async function startHomeData(doc, screen, api, store, options) {
 		if (change === "devices" || change === "rooms") {
 			renderTabs(doc, s.rooms, s.devices);
 			renderCards(doc, s.devices, s.rooms);
-			renderPhoneCount(doc, s.phoneCount);
 			renderSummary(doc, s.devices);
 			screen.refreshHint();
 		} else if (change === "device") {
@@ -229,7 +220,6 @@ export async function startHomeData(doc, screen, api, store, options) {
 			})[0];
 			if (card) {
 				updateCard(card, payload, room ? room.name : "");
-				renderPhoneCount(doc, s.phoneCount);
 			}
 			renderSummary(doc, s.devices);
 		} else if (change === "scenes") {
@@ -238,8 +228,6 @@ export async function startHomeData(doc, screen, api, store, options) {
 			renderWeather(doc, s.weather);
 		} else if (change === "unread") {
 			renderUnread(doc, s.unreadCount);
-		} else if (change === "phones") {
-			renderPhoneCount(doc, s.phoneCount);
 		}
 	});
 
@@ -259,17 +247,6 @@ export async function startHomeData(doc, screen, api, store, options) {
 	}
 	loadWeather();
 	var weatherTimer = timers.setInterval(loadWeather, WEATHER_INTERVAL_MS);
-
-	// 接続中のスマホの台数(API-17。PC のカード)。ペアリング・解除は設定画面で起きるので、間をおいて取り直す
-	async function loadPhones() {
-		try {
-			store.setPhoneCount((await api.getPairedClients()).length);
-		} catch (e) {
-			store.setPhoneCount(null); // 取れなければ「—」
-		}
-	}
-	loadPhones();
-	var phonesTimer = timers.setInterval(loadPhones, PHONES_INTERVAL_MS);
 
 	// 全家電の取り直し(SSE の再接続後、SSE を使えないときのポーリング。7.3)
 	async function reloadDevices() {
@@ -359,7 +336,6 @@ export async function startHomeData(doc, screen, api, store, options) {
 			events.close();
 			timers.clearInterval(clockTimer);
 			timers.clearInterval(weatherTimer);
-			timers.clearInterval(phonesTimer);
 		},
 	};
 }

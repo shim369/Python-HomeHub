@@ -77,19 +77,18 @@ def assert_error(res, status, code):
 
 class TestRooms:
     def test_list(self, client):
-        """API-01 部屋が並び順(リビング・寝室・書斎)で返る。"""
+        """API-01 部屋が並び順(リビング・寝室)で返る。"""
         res = client.get("/api/v1/rooms")
         assert res.status_code == 200
         assert res.json() == [
             {"id": "living", "name": "リビング"},
             {"id": "bedroom", "name": "寝室"},
-            {"id": "study", "name": "書斎"},
         ]
 
 
 class TestDevices:
     def test_list_all(self, client):
-        """API-02 家電5台が並び順で返る。"""
+        """API-02 家電4台が並び順で返る。"""
         res = client.get("/api/v1/devices")
         assert res.status_code == 200
         assert [d["id"] for d in res.json()] == [
@@ -97,20 +96,19 @@ class TestDevices:
             "ac-living",
             "curtain-bedroom",
             "doorbell-living",
-            "pc-study",
         ]
 
     def test_filter_by_room(self, client):
         """API-02 room_id を指定すると、その部屋の家電だけが返る。"""
-        res = client.get("/api/v1/devices", params={"room_id": "study"})
-        assert [d["id"] for d in res.json()] == ["pc-study"]
+        res = client.get("/api/v1/devices", params={"room_id": "bedroom"})
+        assert [d["id"] for d in res.json()] == ["curtain-bedroom"]
 
     def test_filter_by_unknown_room_is_empty(self, client):
         """API-02 存在しない room_id は 404 ではなく空の一覧になる(#13)。"""
         assert client.get("/api/v1/devices", params={"room_id": "nope"}).json() == []
 
     def test_detail_matches_5_2_example_shape(self, client):
-        """API-03 エアコンの詳細が 5.2 の例と同じ形で返る(capabilities はなく、日時は +09:00)。"""
+        """API-03 エアコンの詳細が 5.2 の例と同じ形で返る(日時は +09:00)。"""
         body = client.get("/api/v1/devices/ac-living").json()
         assert set(body) == {"id", "name", "type", "room_id", "online", "state", "updated_at"}
         assert body["type"] == "aircon"
@@ -121,12 +119,6 @@ class TestDevices:
             "current_temp": 27.5,
         }
         assert body["updated_at"].endswith("+09:00")
-
-    def test_pc_detail_has_capabilities(self, client):
-        """API-03 PC の詳細には capabilities と PC の状態項目が入る。"""
-        body = client.get("/api/v1/devices/pc-study").json()
-        assert body["capabilities"] == ["volume", "slide", "app_launch", "sleep"]
-        assert set(body["state"]) == {"volume", "muted", "cpu_percent", "memory_percent"}
 
     def test_offline_device(self, app, client):
         """API-03 オフラインの家電は online=false で返る。"""
@@ -217,8 +209,6 @@ class TestDevices:
             ("light-living", {"target_temp": 25.0}),  # 他の種類の項目
             ("curtain-bedroom", {"position": 101}),
             ("curtain-bedroom", {"position": -1}),
-            ("pc-study", {"volume": 101}),
-            ("pc-study", {"cpu_percent": 1}),  # 読み取りのみ
         ],
     )
     def test_update_invalid_is_400(self, client, device_id, body):
@@ -287,24 +277,13 @@ class TestDevices:
         assert_error(res, 404, "NOT_FOUND")
 
 
-class TestApps:
-    def test_list(self, client):
-        """API-14 PC で起動を許可したアプリが並び順で返る(APP_NAME は含まない)。"""
-        res = client.get("/api/v1/devices/pc-study/apps")
-        assert res.status_code == 200
-        assert res.json() == [
-            {"id": "keynote", "name": "Keynote"},
-            {"id": "powerpoint", "name": "PowerPoint"},
-            {"id": "preview", "name": "プレビュー"},
-        ]
-
-    def test_not_pc(self, client):
-        """API-14 PC 以外の家電は 404(#15)。"""
-        assert_error(client.get("/api/v1/devices/ac-living/apps"), 404, "NOT_FOUND")
-
-    def test_unknown_device(self, client):
-        """API-14 存在しない家電は 404。"""
-        assert_error(client.get("/api/v1/devices/nope/apps"), 404, "NOT_FOUND")
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("post", "/api/v1/devices/ac-living/commands"), ("get", "/api/v1/devices/ac-living/apps")],
+)
+def test_pc_control_api_is_removed(client, method, path):
+    """PC 操作の API(旧 API-10・14)は外したので 404。"""
+    assert_error(getattr(client, method)(path), 404, "NOT_FOUND")
 
 
 class TestScenes:

@@ -1,12 +1,10 @@
-"""家電シミュレータ・PCのシミュレーション(7.1・7.2)のテスト。"""
+"""家電シミュレータ(7.1・7.2)のテスト。"""
 
-import random
 from datetime import timedelta
 
 import pytest
 
 from app.drivers.base import DeviceDriver
-from app.drivers.pc_simulated import CPU_RANGE, MEMORY_RANGE, PcSimulatedDriver
 from app.drivers.simulator import (
     AIRCON_INITIAL_ROOM_TEMP,
     AirconSimulator,
@@ -31,14 +29,10 @@ class TestBase:
         d.state["power"] = True
         assert d.state["power"] is False
 
-    def test_default_capabilities_tick_and_command(self, clock):
-        """既定では capabilities は空、tick は変化なし、コマンドは 503 PC_CONTROL_UNAVAILABLE。"""
+    def test_default_tick(self, clock):
+        """既定では tick をしても変化しない。"""
         d = LightSimulator("l", {"power": False, "brightness": 50})
-        assert d.capabilities() == []
         assert d.tick(clock()) == {}
-        with pytest.raises(AppError) as e:
-            d.run_command("sleep", {})
-        assert_app_error(e, 503, "PC_CONTROL_UNAVAILABLE")
 
     def test_is_abstract(self):
         """DeviceDriver はそのままでは作れない(apply の実装が必要)。"""
@@ -169,51 +163,3 @@ class TestDoorbell:
         assert "last_ring_at" in d.tick(clock())
         clock.advance(1)
         assert d.tick(clock()) == {}
-
-
-class TestPcSimulated:
-    STATE = {"volume": 40, "muted": False, "cpu_percent": 0.0, "memory_percent": 0.0}
-
-    def test_capabilities(self):
-        """シミュレーションではすべての操作が使える。"""
-        assert PcSimulatedDriver("pc", self.STATE).capabilities() == [
-            "volume",
-            "slide",
-            "app_launch",
-            "sleep",
-        ]
-
-    def test_volume_and_mute(self):
-        """音量とミュートを変えられる。"""
-        d = PcSimulatedDriver("pc", self.STATE)
-        assert d.apply({"volume": 55, "muted": True}) == {"volume": 55, "muted": True}
-
-    def test_metrics_are_read_only(self):
-        """CPU・メモリの使用率は変えられない。"""
-        with pytest.raises(AppError) as e:
-            PcSimulatedDriver("pc", self.STATE).apply({"cpu_percent": 1.0})
-        assert_app_error(e, 400, "VALIDATION_ERROR")
-
-    def test_metrics_fluctuate_every_2_seconds_within_range(self, clock: FakeClock):
-        """CPU・メモリは2秒ごとに、決めた範囲の中で変わる。"""
-        d = PcSimulatedDriver("pc", self.STATE, rng=random.Random(0))
-        first = d.tick(clock())
-        assert CPU_RANGE[0] <= first["cpu_percent"] <= CPU_RANGE[1]
-        assert MEMORY_RANGE[0] <= first["memory_percent"] <= MEMORY_RANGE[1]
-        clock.advance(1)
-        assert d.tick(clock()) == {}
-        clock.advance(1)
-        assert d.tick(clock()) != {}
-
-    def test_commands_are_accepted_and_do_nothing(self):
-        """コマンドは記録されるだけで、状態は変わらない。"""
-        d = PcSimulatedDriver("pc", self.STATE)
-        d.run_command("app_launch", {"app_id": "keynote"})
-        assert d.executed_commands == [("app_launch", {"app_id": "keynote"})]
-        assert d.state == self.STATE
-
-    def test_unknown_command_rejected(self):
-        """未定義のコマンドは 400(SEC-05)。"""
-        with pytest.raises(AppError) as e:
-            PcSimulatedDriver("pc", self.STATE).run_command("rm -rf /", {})
-        assert_app_error(e, 400, "VALIDATION_ERROR")

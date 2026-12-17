@@ -1,4 +1,4 @@
-"""初期データを登録する(部屋・家電・シーン・設定・起動を許可するアプリ)
+"""初期データを登録する(部屋・家電・シーン・設定)
 
 Revision ID: 0002
 Revises: 0001
@@ -42,14 +42,6 @@ scene_actions = sa.table(
     sa.column("DEVICE_ID"),
     sa.column("ACTION_JSON", JsonText()),
 )
-app_shortcuts = sa.table(
-    "APP_SHORTCUTS",
-    sa.column("APP_ID"),
-    sa.column("DEVICE_ID"),
-    sa.column("NAME"),
-    sa.column("APP_NAME"),
-    sa.column("SORT_NO", Number(4)),
-)
 settings = sa.table(
     "SETTINGS",
     sa.column("SETTING_ID", Number(1)),
@@ -61,7 +53,10 @@ settings = sa.table(
 
 
 def upgrade() -> None:
-    """部屋・家電・シーン・表示設定と、config/apps.yaml のアプリを登録する。"""
+    """部屋・家電・シーン・表示設定を登録する。
+
+    以前は config/apps.yaml のアプリと PC もここで登録していた。その時の DB からは 0004 で消す。
+    """
     now = datetime.now(APP_TZ)
     op.bulk_insert(rooms, seed_data.ROOMS)
     op.bulk_insert(
@@ -90,7 +85,6 @@ def upgrade() -> None:
             for s, n, d, a in seed_data.SCENE_ACTIONS
         ],
     )
-    op.bulk_insert(app_shortcuts, seed_data.load_apps())
     op.bulk_insert(settings, [{**seed_data.SETTINGS, "UPDATED_AT": now}])
 
 

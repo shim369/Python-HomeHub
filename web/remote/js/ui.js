@@ -4,7 +4,6 @@
  * - 操作したらボタンを一瞬光らせ、対応している端末では短く振動させる(Vibration API)
  * - 失敗したら画面下部に理由を出す(8.1)
  * - サーバに接続できないときは画面上部に帯を出し、30秒ごとに再試行する(8.1)
- * - 確認ダイアログ(スリープなど。SEC-06)
  */
 
 import { append, clear, el, errorMessage } from "../../shared/js/dom.js";
@@ -79,54 +78,6 @@ export function createMessage(doc, timers) {
 			}
 		},
 		hide: hide,
-	};
-}
-
-/**
- * 確認ダイアログを作る。confirm(...) は「実行」で true、「やめる」で false になる Promise を返す。
- * @param {Document} doc
- */
-export function createConfirm(doc) {
-	var root = doc.getElementById("confirm");
-	var resolver = null;
-
-	function finish(answer) {
-		var resolve = resolver;
-		resolver = null;
-		root.hidden = true;
-		if (resolve) {
-			resolve(answer);
-		}
-	}
-
-	return {
-		/**
-		 * @param {{title: string, text: string, yesLabel: string}} params
-		 * @returns {Promise<boolean>}
-		 */
-		confirm: function (params) {
-			if (resolver) {
-				finish(false);
-			}
-			var box = clear(root.querySelector(".confirm__box"));
-			var yes = button(doc, "confirm__button confirm__button--yes", params.yesLabel || "実行");
-			var no = button(doc, "confirm__button", "やめる");
-			yes.addEventListener("click", function () {
-				finish(true);
-			});
-			no.addEventListener("click", function () {
-				finish(false);
-			});
-			append(box, [
-				el(doc, "p", "confirm__title", params.title),
-				params.text ? el(doc, "p", "confirm__text", params.text) : null,
-				append(el(doc, "div", "confirm__buttons"), [no, yes]),
-			]);
-			root.hidden = false;
-			return new Promise(function (resolve) {
-				resolver = resolve;
-			});
-		},
 	};
 }
 

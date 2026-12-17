@@ -1,4 +1,4 @@
-// IT-SEC:結合テストで確かめるセキュリティ(設計書 10.4:SEC-01・06・12・13)
+// IT-SEC:結合テストで確かめるセキュリティ(設計書 10.4:SEC-01・12・13)
 import http from "node:http";
 import { expect, test } from "@playwright/test";
 import { PORT } from "../../playwright.config.js";
@@ -6,14 +6,6 @@ import { lanAddress, reset } from "./helpers.js";
 
 test.beforeEach(async ({ request }) => {
 	await reset(request);
-});
-
-test("IT-SEC-001 スリープは1分に3回まで。4回目は 429(SEC-06)", async ({ request }) => {
-	const codes = [];
-	for (let i = 0; i < 4; i++) {
-		codes.push((await request.post("/api/v1/devices/pc-study/commands", { data: { command: "sleep" } })).status());
-	}
-	expect(codes).toEqual([202, 202, 202, 429]);
 });
 
 test("IT-SEC-002 更新系の API は1分に120回まで。121回目は 429(SEC-12)", async ({ request }) => {

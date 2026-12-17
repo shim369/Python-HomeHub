@@ -13,7 +13,6 @@ SSE で画面に知らせる(7.3)。シミュレータの1秒ごとの更新(tic
 import asyncio
 import contextlib
 import logging
-import sys
 import threading
 from collections.abc import Callable
 from datetime import datetime
@@ -23,23 +22,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.clock import now_jst
-from app.db.models import AppShortcut, Device, DeviceStateLog
+from app.db.models import Device, DeviceStateLog
 from app.drivers.base import DeviceDriver
-from app.drivers.pc_simulated import PcSimulatedDriver
 from app.drivers.simulator import (
     AirconSimulator,
     CurtainSimulator,
     DoorbellSimulator,
     LightSimulator,
 )
-from app.errors import (
-    device_offline,
-    forbidden,
-    not_found,
-    pc_control_unavailable,
-    validation_error,
-)
-from app.schemas.commands import REQUIRED_CAPABILITY, validate_params
+from app.errors import device_offline, not_found
 from app.schemas.device_state import validate_state_change
 from app.services.events import EventBroker
 from app.services.notifications import create_notification
@@ -47,9 +38,6 @@ from app.services.notifications import create_notification
 logger = logging.getLogger("app.devices")
 
 TICK_INTERVAL_SEC = 1.0  # 7.2 1秒ごと
-
-# 6.2 DEVICE_STATE_LOGS「CPU・メモリ・ネットワークの接続の定期更新は記録しない」
-NOT_LOGGED_FIELDS = {"cpu_percent", "memory_percent", "network"}
 
 # ドアホンが鳴ったときの通知(7.2 alert)。文言は Issue #28 で確定
 DOORBELL_MESSAGE = "ドアホンが鳴りました"
@@ -62,27 +50,11 @@ SIMULATORS: dict[str, type[DeviceDriver]] = {
 }
 
 
-def create_driver(
-    device: Device, app_mode: str, platform: str | None = None, pc_control: bool = True
-) -> DeviceDriver:
-    """家電の種類と APP_MODE・OS からドライバを選ぶ(7章冒頭)。
-
-    PC は、local モードの macOS なら実際に操作する pc_macos、それ以外(demo・テスト・ほかの OS)は
-    シミュレーション。demo モードでは PC 操作ドライバを読み込まない(SEC-10)。
-    pc_control が False(設定 PC_CONTROL=false。テストでは必ず False)なら、常にシミュレーション。
-    """
-    platform = platform or sys.platform
-    if device.device_type in SIMULATORS:
-        return SIMULATORS[device.device_type](device.device_id, device.state)
-    if device.device_type == "pc":
-        if app_mode == "local" and platform == "darwin" and pc_control:
-            from app.drivers.pc_macos import PcMacDriver
-
-            return PcMacDriver(device.device_id, device.state)
-        if app_mode == "local" and pc_control:
-            logger.warning("this OS is not supported for pc control; using pc_simulated (7.5)")
-        return PcSimulatedDriver(device.device_id, device.state)
-    raise ValueError(f"unknown device type: {device.device_type}")
+def create_driver(device: Device) -> DeviceDriver:
+    """家電の種類からドライバを選ぶ(7章冒頭)。"""
+    if device.device_type not in SIMULATORS:
+        raise ValueError(f"unknown device type: {device.device_type}")
+    return SIMULATORS[device.device_type](device.device_id, device.state)
 
 
 class DeviceService:
@@ -106,16 +78,12 @@ class DeviceService:
         cls,
         session_factory: sessionmaker[Session],
         broker: EventBroker,
-        app_mode: str,
         clock: Callable[[], datetime] = now_jst,
-        pc_control: bool = True,
     ) -> "DeviceService":
         """DB の家電ごとにドライバを作る。"""
         with session_factory() as session:
             devices = session.scalars(select(Device)).all()
-            drivers = {
-                d.device_id: create_driver(d, app_mode, pc_control=pc_control) for d in devices
-            }
+            drivers = {d.device_id: create_driver(d) for d in devices}
         return cls(session_factory, broker, drivers, clock)
 
     def get_driver(self, device_id: str) -> DeviceDriver:
@@ -124,11 +92,6 @@ class DeviceService:
             return self._drivers[device_id]
         except KeyError:
             raise not_found(f"device {device_id} not found") from None
-
-    def capabilities(self, device_id: str) -> list[str]:
-        """家電で使える操作の一覧を返す。家電がなければ空。"""
-        driver = self._drivers.get(device_id)
-        return driver.capabilities() if driver else []
 
     def apply_changes(self, device_id: str, changes: Any, source: str) -> Device:
         """家電の状態を変更する。変更後の家電を返す。
@@ -158,44 +121,6 @@ class DeviceService:
             diff = driver.ring(self._clock())
             self._save(session, device, diff, "simulator")
             return device
-
-    def run_command(
-        self, device_id: str, command: str, params: dict[str, Any], source: str
-    ) -> None:
-        """コマンド(API-10)を実行する。
-
-        - PC 以外・capabilities にない操作:400 VALIDATION_ERROR / 503 PC_CONTROL_UNAVAILABLE
-        - app_launch は APP_SHORTCUTS にある ID だけ。ほかは 403 FORBIDDEN(SEC-04)
-        - 実行したことは DEVICE_STATE_LOGS に残す(6.2「状態変更とコマンド実行の履歴」)
-        """
-        checked = validate_params(command, params)
-        with self._lock, self._session_factory() as session:
-            device = session.get(Device, device_id)
-            if device is None:
-                raise not_found(f"device {device_id} not found")
-            if device.device_type != "pc":
-                raise validation_error(f"device {device_id} does not accept commands")
-            if not device.online:
-                raise device_offline(f"device {device_id} is offline")
-            driver = self.get_driver(device_id)
-            if REQUIRED_CAPABILITY[command] not in driver.capabilities():
-                raise pc_control_unavailable(f"{command} is not available on this pc")
-            driver_params: dict[str, Any] = {}
-            if command == "app_launch":
-                app = session.get(AppShortcut, checked["app_id"])
-                if app is None or app.device_id != device_id:
-                    raise forbidden(f"app {checked['app_id']} is not allowed")
-                driver_params = {"app_id": app.app_id, "app_name": app.app_name}
-            driver.run_command(command, driver_params)
-            session.add(
-                DeviceStateLog(
-                    device_id=device_id,
-                    changed={"command": command, "params": checked},
-                    source=source,
-                    created_at=self._clock(),
-                )
-            )
-            session.commit()
 
     def set_online(self, device_id: str, online: bool) -> Device:
         """家電をオンライン・オフラインにする(7.2「障害を発生させる」。開発用API #42)。
@@ -256,18 +181,14 @@ class DeviceService:
     def _save(self, session: Session, device: Device, diff: dict[str, Any], source: str) -> None:
         """ドライバの状態を DB に保存し、履歴を残して、SSE で画面に知らせる。
 
-        CPU・メモリの変化は履歴に残さない。ドアホンが鳴ったときは alert の通知も作る。
+        ドアホンが鳴ったときは alert の通知も作る。
         """
         now = self._clock()
         device.state = self._drivers[device.device_id].state
         device.updated_at = now
-        logged = {k: v for k, v in diff.items() if k not in NOT_LOGGED_FIELDS}
-        if logged:
-            session.add(
-                DeviceStateLog(
-                    device_id=device.device_id, changed=logged, source=source, created_at=now
-                )
-            )
+        session.add(
+            DeviceStateLog(device_id=device.device_id, changed=diff, source=source, created_at=now)
+        )
         session.commit()
         # 5.2 の例に合わせ、state には変わった項目だけを入れる(Issue #17 で確定)
         self._broker.publish(

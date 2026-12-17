@@ -1,4 +1,4 @@
-// 結合テスト(設計書 9.1:TV 画面 + スマホ画面 + API + DB。PC はシミュレーション)
+// 結合テスト(設計書 9.1:TV 画面 + スマホ画面 + API + DB)
 //
 //   npx playwright test            # サーバを起動し、tests/e2e を順に流す
 //   npx playwright show-report     # 結果を見る

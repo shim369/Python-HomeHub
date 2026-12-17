@@ -3,7 +3,7 @@
 # Render の画面で New → Blueprint → この GitHub リポジトリを選ぶと、この内容でサービスができる。
 # - HTTPS は Render が行い、HTTP は HTTPS に転送される(SEC-15。アプリは HSTS を返す)
 # - DB はコンテナの中の SQLite(再起動で初期データに戻る)。家電・シーン・通知は 1 時間ごとにも戻る(SEC-11)
-# - demo では PC を操作しない・開発用 API と /docs を出さない(SEC-10)
+# - demo では開発用 API と /docs を出さない(SEC-10)
 services:
   - type: web
     name: python-homehub-demo

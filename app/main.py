@@ -53,9 +53,7 @@ def create_app(
         起動時に DB から家電を読み込み、シミュレータの1秒ごとの更新を始める。終了時に止める。
         """
         broker.bind_loop(asyncio.get_running_loop())
-        app.state.device_service = DeviceService.load(
-            session_factory, broker, settings.app_mode, pc_control=settings.pc_control
-        )
+        app.state.device_service = DeviceService.load(session_factory, broker)
         async with (
             running_simulator(app.state.device_service, enabled=run_simulator),
             running_cleanup(session_factory, enabled=run_simulator),  # 10.2 古いデータの削除
@@ -81,7 +79,6 @@ def create_app(
     )
     app.state.pairing = PairingService(session_factory)  # 5.4 ペアリング
     app.state.pin_limiter = RateLimiter(PIN_INPUT_LIMIT_PER_MINUTE)  # SEC-12 PIN の入力
-    app.state.command_limiter = RateLimiter(3)  # SEC-06 スリープ・アプリ起動は 1 分に 3 回
     app.state.sse_connections = ConnectionCounter()  # SEC-13
 
     register_error_handlers(app)

@@ -36,7 +36,7 @@ def ring(
     doorbell = session.scalars(select(Device).where(Device.device_type == "doorbell")).first()
     if doorbell is None:
         raise not_found("doorbell not found")
-    return to_device_out(service.ring_doorbell(doorbell.device_id), service)
+    return to_device_out(service.ring_doorbell(doorbell.device_id))
 
 
 @router.put(
@@ -46,7 +46,7 @@ def set_online(
     device_id: str, body: OnlineIn, service: DeviceService = Depends(get_device_service)
 ) -> DeviceOut:
     """家電をオンライン・オフラインにする。オフラインの家電の操作は 503 DEVICE_OFFLINE。"""
-    return to_device_out(service.set_online(device_id, body.online), service)
+    return to_device_out(service.set_online(device_id, body.online))
 
 
 @router.post("/reset", status_code=204, summary="開発用 すべてを初期状態に戻す")
@@ -63,6 +63,6 @@ def reset(request: Request) -> Response:
         setting.reduce_motion = seed_data.SETTINGS["REDUCE_MOTION_FLG"]
         session.commit()
     state.pairing.clear_pin()
-    for limiter in (state.update_limiter, state.pin_limiter, state.command_limiter):
+    for limiter in (state.update_limiter, state.pin_limiter):
         limiter.clear()
     return Response(status_code=204)

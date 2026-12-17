@@ -7,7 +7,7 @@ import { renderHomeFixture } from "./helpers.js";
 const css = readFileSync(resolve(process.cwd(), "web/tv/css/main.css"), "utf8");
 
 // 初期データの部屋 ID(app/db/seed_data.py の ROOMS、API-01 の id)
-const ROOM_IDS = ["living", "bedroom", "study"];
+const ROOM_IDS = ["living", "bedroom"];
 
 describe("部屋タブの絞り込み", () => {
 	beforeEach(() => renderHomeFixture());
@@ -23,7 +23,7 @@ describe("部屋タブの絞り込み", () => {
 
 	it("家電カードの data-room は部屋 ID のどれか", () => {
 		const cards = Array.from(document.querySelectorAll("#device-cards .card"));
-		expect(cards.length).toBe(5);
+		expect(cards.length).toBe(4);
 		cards.forEach((card) => expect(ROOM_IDS).toContain(card.getAttribute("data-room")));
 	});
 });
@@ -33,7 +33,7 @@ describe("操作ガイド", () => {
 
 	it("フォーカスの当たる要素には、すべて data-hint がある", () => {
 		const items = document.querySelectorAll(".tab, .icon-btn, #device-cards .card, .scene");
-		expect(items.length).toBe(15);
+		expect(items.length).toBe(13);
 		items.forEach((el) => expect(el.getAttribute("data-hint")).toBeTruthy());
 	});
 });

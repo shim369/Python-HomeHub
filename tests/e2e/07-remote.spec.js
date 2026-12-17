@@ -27,19 +27,17 @@ async function openPhone(browser, base) {
 	return phone;
 }
 
-test("IT-RMT-001 スマホで音量を変えると、TV の PC の画面に2秒以内に出る", async ({ browser, page, baseURL }) => {
+test("IT-RMT-001 スマホで操作すると、TV で開いている家電の画面に2秒以内に出る", async ({ browser, page, baseURL }) => {
 	await openTv(page);
-	await press(page, "ArrowRight", "ArrowDown", "Enter"); // TV で PC の画面を開く
+	await press(page, "Enter"); // TV で照明の画面を開く
 	const phone = await openPhone(browser, baseURL);
-	await expect(phone.locator(".pc__name")).toHaveText("書斎のPC");
-	await phone.locator(".volume__input").fill("70");
-	await expect(page.locator("#screen-device .slider")).toHaveAttribute("aria-valuenow", "70", { timeout: 2000 });
+	await phone.getByRole("button", { name: "リビングの照明の電源" }).tap();
+	await expect(page.locator("#screen-device .switch")).toHaveAttribute("aria-pressed", "true", { timeout: 2000 });
 });
 
-test("IT-RMT-002 スマホの家電タブで照明を ON にすると、TV のカードも ON になる", async ({ browser, page, baseURL }) => {
+test("IT-RMT-002 スマホで照明を ON にすると、TV のカードも ON になる", async ({ browser, page, baseURL }) => {
 	await openTv(page);
 	const phone = await openPhone(browser, baseURL);
-	await phone.getByRole("tab", { name: "家電" }).tap();
 	await phone.getByRole("button", { name: "リビングの照明の電源" }).tap();
 	await expect(page.locator('.card[data-id="light-living"]')).toHaveClass(/card--power/);
 });
@@ -47,28 +45,14 @@ test("IT-RMT-002 スマホの家電タブで照明を ON にすると、TV の�
 test("IT-RMT-003 TV で操作すると、スマホの表示も変わる", async ({ browser, page, baseURL }) => {
 	await openTv(page);
 	const phone = await openPhone(browser, baseURL);
-	await phone.getByRole("tab", { name: "家電" }).tap();
 	await press(page, "Enter", "Enter"); // TV で照明の電源を ON
 	await expect(phone.getByRole("button", { name: "リビングの照明の電源" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("IT-RMT-004 スリープは確認ダイアログで「やめる」なら送らない", async ({ browser, baseURL, request }) => {
+test("IT-RMT-007 スマホでシーンを実行すると、結果を画面下部に出す", async ({ browser, baseURL }) => {
 	const phone = await openPhone(browser, baseURL);
-	await phone.getByRole("button", { name: "スリープ" }).tap();
-	await expect(phone.locator(".confirm__title")).toHaveText("PCをスリープしますか");
-	await phone.getByRole("button", { name: "やめる" }).tap();
-	await expect(phone.locator("#confirm")).toBeHidden();
-	// 4回送れる(=まだ1回も送っていない)ことで確かめる。上限は1分に3回(SEC-06)
-	for (let i = 0; i < 3; i++) {
-		expect((await request.post("/api/v1/devices/pc-study/commands", { data: { command: "sleep" } })).status()).toBe(202);
-	}
-});
-
-test("IT-RMT-005 スライド送り・アプリ起動を API-10 で送り、結果を画面下部に出す", async ({ browser, baseURL }) => {
-	const phone = await openPhone(browser, baseURL);
-	await phone.getByRole("button", { name: "次へ" }).tap();
-	await phone.getByRole("button", { name: "Keynote" }).tap();
-	await expect(phone.locator("#message")).toHaveText("Keynoteを起動しました");
+	await phone.getByRole("button", { name: "おやすみ" }).tap();
+	await expect(phone.locator("#message")).toHaveText("「おやすみ」を実行しました");
 });
 
 test("IT-RMT-006 LAN のスマホ:PIN が違えば理由を出し、正しければ接続。解除されたら PIN の入力に戻る", async ({ browser, request }) => {
@@ -85,12 +69,12 @@ test("IT-RMT-006 LAN のスマホ:PIN が違えば理由を出し、正しけれ
 	await phone.locator("#client-name").fill("テストのスマホ");
 	await phone.getByRole("button", { name: "接続" }).tap();
 	await expect(phone.locator("#remote")).toBeVisible();
-	await expect(phone.locator(".pc__name")).toHaveText("書斎のPC");
+	await expect(phone.getByRole("button", { name: "リビングの照明の電源" })).toBeVisible();
 
 	const [client] = await (await request.get("/api/v1/pairing/clients")).json();
 	expect(client.name).toBe("テストのスマホ");
 	await request.delete("/api/v1/pairing/clients/" + client.id);
-	await phone.getByRole("button", { name: "ミュート" }).tap();
+	await phone.getByRole("button", { name: "リビングの照明の電源" }).tap();
 	await expect(phone.locator("#pair")).toBeVisible();
 	await expect(phone.locator(".pair__notice")).toHaveText("接続が解除されました。もう一度PINを入力してください");
 });

@@ -1,7 +1,7 @@
 /**
  * SC-02 家電操作画面(設計書 3.1・3.4・8.1)。
  *
- * 選んだ家電 1 台の状態と操作。家電の種類で部品が変わる。初期フォーカスは電源スイッチ(PC は音量)。
+ * 選んだ家電 1 台の状態と操作。家電の種類で部品が変わる。初期フォーカスは電源スイッチ。
  *
  * | 家電 | 部品 | リモコン操作 |
  * | --- | --- | --- |
@@ -9,7 +9,6 @@
  * | エアコン | 電源、モード 4 つ、設定温度 −/+、室温 | −/+ で 0.5℃ずつ。連打は 0.5 秒まとめて送信 |
  * | カーテン | 開く・閉じる・50%、開き具合 | 動作中はボタンを無効表示 |
  * | ドアホン | 最後に鳴った日時、履歴 | 表示のみ |
- * | PC | 音量スライダー、ミュート、CPU・メモリ | ←→ で 5 ずつ。スライド・アプリ・スリープはスマホから |
  *
  * 操作は画面を先に変え(楽観的更新)、API-04 が失敗したら元に戻してトーストで知らせる(8.1)。
  */
@@ -268,28 +267,6 @@ export function createDeviceScreen(doc, deps) {
 		]);
 	}
 
-	function renderPc(s, d, body) {
-		var st = d.state;
-		append(body, [
-			slider(s, "volume", "音量", st.volume, {
-				min: 0,
-				max: 100,
-				step: 5,
-				onChange: function (v) {
-					send({ volume: v }, SEND_DELAY_MS);
-				},
-			}),
-			switchControl(s, "muted", "ミュート", st.muted, function () {
-				send({ muted: !st.muted });
-			}),
-			append(el(doc, "div", "metrics"), [
-				append(el(doc, "span", "metrics__item"), [el(doc, "span", "control__label", "CPU"), el(doc, "span", "metrics__value num", fmt1(st.cpu_percent) + "%")]),
-				append(el(doc, "span", "metrics__item"), [el(doc, "span", "control__label", "メモリ"), el(doc, "span", "metrics__value num", fmt1(st.memory_percent) + "%")]),
-			]),
-			el(doc, "p", "device-note", "スライド送り・アプリ起動・スリープは、影響が大きいためスマホから確認付きで操作します"),
-		]);
-	}
-
 	function renderOffline(s, d, body) {
 		append(body, [
 			append(el(doc, "div", "device-offline"), [icon(doc, "offline", "device-offline__icon"), el(doc, "p", null, d.name + "に接続できません")]),
@@ -309,7 +286,7 @@ export function createDeviceScreen(doc, deps) {
 		]);
 	}
 
-	var COLUMNS = { light: 1, aircon: 4, curtain: 3, doorbell: 1, pc: 1 };
+	var COLUMNS = { light: 1, aircon: 4, curtain: 3, doorbell: 1 };
 
 	var screen = createScreen(doc, root, {
 		onBackButton: function () {
@@ -379,8 +356,6 @@ export function createDeviceScreen(doc, deps) {
 				renderCurtain(s, d, body);
 			} else if (d.type === "doorbell") {
 				renderDoorbell(s, d, body);
-			} else if (d.type === "pc") {
-				renderPc(s, d, body);
 			}
 			append(root, [header, body]);
 		},

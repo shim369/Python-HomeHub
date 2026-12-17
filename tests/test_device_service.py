@@ -7,7 +7,6 @@ from sqlalchemy import select, update
 
 from app.db.models import Device, DeviceStateLog, Notification
 from app.db.session import make_engine, make_session_factory
-from app.drivers.pc_simulated import PcSimulatedDriver
 from app.drivers.simulator import CurtainSimulator, LightSimulator
 from app.errors import AppError
 from app.services.devices import (
@@ -26,8 +25,8 @@ def factory(db_url):
 
 @pytest.fixture
 def service(factory, broker, clock):
-    """demo モードで、記録するだけのブローカーと進められる時計を使う DeviceService を返す。"""
-    return DeviceService.load(factory, broker, "demo", clock=clock)
+    """記録するだけのブローカーと進められる時計を使う DeviceService を返す。"""
+    return DeviceService.load(factory, broker, clock=clock)
 
 
 def logs(factory, device_id=None):
@@ -43,34 +42,14 @@ class TestCreateDriver:
     def test_simulators_by_type(self, factory):
         """照明・カーテンには、それぞれのシミュレータが選ばれる。"""
         with factory() as s:
-            assert isinstance(create_driver(s.get(Device, "light-living"), "demo"), LightSimulator)
-            assert isinstance(
-                create_driver(s.get(Device, "curtain-bedroom"), "demo"), CurtainSimulator
-            )
-
-    @pytest.mark.parametrize(
-        ("mode", "platform"), [("demo", "darwin"), ("local", "linux"), ("demo", "linux")]
-    )
-    def test_pc_uses_simulation_unless_local_macos(self, factory, mode, platform):
-        """PC は local モードの macOS 以外ではシミュレーション(demo では使わない。SEC-10)。"""
-        with factory() as s:
-            driver = create_driver(s.get(Device, "pc-study"), mode, platform)
-        assert isinstance(driver, PcSimulatedDriver)
-
-    def test_pc_uses_macos_driver_in_local_mode_on_macos(self, factory, monkeypatch):
-        """local モードの macOS では、実際に操作する PC 操作ドライバ(7.5)。"""
-        import app.drivers.pc_macos as pc_macos
-
-        monkeypatch.setattr(pc_macos, "accessibility_trusted", lambda: True)
-        with factory() as s:
-            driver = create_driver(s.get(Device, "pc-study"), "local", "darwin")
-        assert isinstance(driver, pc_macos.PcMacDriver)
+            assert isinstance(create_driver(s.get(Device, "light-living")), LightSimulator)
+            assert isinstance(create_driver(s.get(Device, "curtain-bedroom")), CurtainSimulator)
 
     def test_unknown_type(self):
         """知らない種類の家電は ValueError。"""
         device = Device(device_id="x", device_type="robot", state={})
         with pytest.raises(ValueError):
-            create_driver(device, "demo")
+            create_driver(device)
 
 
 class TestApplyChanges:
@@ -144,18 +123,11 @@ class TestTick:
         states = [d["state"] for d in broker.of("device_state") if d["id"] == "curtain-bedroom"]
         assert states[-1] == {"position": 80, "moving": False}
 
-    def test_pc_metrics_are_saved_but_not_logged(self, service, factory, broker):
-        """CPU・メモリの変化は DB に保存するが、履歴には残さない(6.2)。"""
-        service.tick()
-        with factory() as s:
-            assert s.get(Device, "pc-study").state["cpu_percent"] > 0
-        assert logs(factory, "pc-study") == []
-        assert any(d["id"] == "pc-study" for d in broker.of("device_state"))
-
     def test_skips_driver_without_db_row(self, factory, broker, clock):
         """DB にない家電のドライバは、変化があっても保存もイベントもしない。"""
-        drivers = {"ghost": PcSimulatedDriver("ghost", {"volume": 1, "muted": False})}
-        DeviceService(factory, broker, drivers, clock).tick()
+        ghost = CurtainSimulator("ghost", {"position": 0, "moving": False})
+        ghost.apply({"position": 50})  # 動き始めているので、tick のたびに変化がある
+        DeviceService(factory, broker, {"ghost": ghost}, clock).tick()
         assert broker.events == []
 
 
@@ -183,11 +155,8 @@ class TestDoorbell:
             assert e.value.code == "NOT_FOUND"
 
 
-def test_get_driver_and_capabilities(service):
-    """capabilities は PC だけにあり、ない家電のドライバは NOT_FOUND。"""
-    assert service.capabilities("pc-study") == ["volume", "slide", "app_launch", "sleep"]
-    assert service.capabilities("light-living") == []
-    assert service.capabilities("nope") == []
+def test_get_driver_unknown_device(service):
+    """ない家電のドライバは NOT_FOUND。"""
     with pytest.raises(AppError):
         service.get_driver("nope")
 

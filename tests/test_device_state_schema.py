@@ -17,8 +17,6 @@ from app.schemas.device_state import validate_state_change
         ("aircon", {"target_temp": 25.5, "mode": "dry", "power": True}),
         ("curtain", {"position": 0}),
         ("curtain", {"position": 100}),
-        ("pc", {"volume": 0}),
-        ("pc", {"volume": 100, "muted": True}),
     ],
 )
 def test_valid(device_type, payload):
@@ -43,9 +41,6 @@ def test_valid(device_type, payload):
         ("curtain", {"position": 101}),
         ("curtain", {"moving": True}),  # 読み取りのみ
         ("doorbell", {"last_ring_at": "2026-01-01"}),  # 操作不可
-        ("pc", {"volume": 101}),
-        ("pc", {"volume": -1}),
-        ("pc", {"cpu_percent": 10.0}),  # 読み取りのみ
         ("light", {"power": None}),  # null
         ("light", {}),  # 変える項目がない
         ("light", ["power"]),  # オブジェクトでない

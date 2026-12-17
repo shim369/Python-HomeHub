@@ -22,12 +22,6 @@ def run_migrations(database_url: str) -> None:
     command.upgrade(cfg, "head")
 
 
-@pytest.fixture(autouse=True)
-def no_real_pc_control(monkeypatch):
-    """テストでは、この PC を実際に操作しない(音量・キー・アプリ起動・スリープ)。"""
-    monkeypatch.setenv("PC_CONTROL", "false")
-
-
 def reset_database(database_url: str) -> None:
     """DB を空に戻してから、マイグレーションを流し直す(Oracle で動かすとき用)。"""
     cfg = Config(str(BASE_DIR / "alembic.ini"))

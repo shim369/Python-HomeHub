@@ -48,11 +48,6 @@ def device_offline(message: str) -> AppError:
     return AppError(503, "DEVICE_OFFLINE", message)
 
 
-def pc_control_unavailable(message: str) -> AppError:
-    """503 PC_CONTROL_UNAVAILABLE(その操作をこの PC で実行できない)を作る。"""
-    return AppError(503, "PC_CONTROL_UNAVAILABLE", message)
-
-
 def external_api_error(message: str) -> AppError:
     """502 EXTERNAL_API_ERROR(天気API が失敗し、キャッシュもない)を作る。"""
     return AppError(502, "EXTERNAL_API_ERROR", message)
@@ -64,7 +59,7 @@ def unauthorized(message: str) -> AppError:
 
 
 def forbidden(message: str) -> AppError:
-    """403 FORBIDDEN(許可していないアプリ、PC 以外からの PIN 発行、LAN の外から)を作る。"""
+    """403 FORBIDDEN(PC 以外からの PIN 発行、LAN の外から)を作る。"""
     return AppError(403, "FORBIDDEN", message)
 
 

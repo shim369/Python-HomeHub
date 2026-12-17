@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../web/shared/js/api.js";
 import { createStore } from "../../web/shared/js/store.js";
-import { CLOCK_INTERVAL_MS, createHomeScreen, PHONES_INTERVAL_MS, startHomeData, WEATHER_INTERVAL_MS } from "../../web/tv/js/screens/home.js";
+import { CLOCK_INTERVAL_MS, createHomeScreen, startHomeData, WEATHER_INTERVAL_MS } from "../../web/tv/js/screens/home.js";
 import { devices, ROOMS, SCENES, WEATHER } from "./fixtures.js";
 import { focusedName, loadHomeDom, press } from "./helpers.js";
 
@@ -67,50 +67,21 @@ describe("読み込み", () => {
 	});
 
 	it("部屋・家電・シーン・未読数・天気・時計を描き、家電カードの左上にフォーカスを当てる", () => {
-		expect(document.querySelectorAll("#device-cards .card")).toHaveLength(5);
-		expect(document.querySelectorAll("#room-tabs .tab")).toHaveLength(4);
+		expect(document.querySelectorAll("#device-cards .card")).toHaveLength(4);
+		expect(document.querySelectorAll("#room-tabs .tab")).toHaveLength(3);
 		expect(document.querySelectorAll("#scenes .scene")).toHaveLength(4);
 		expect(document.getElementById("notif-count").textContent).toBe("2");
 		expect(document.getElementById("w-temp").textContent).toBe("12°");
 		expect(document.getElementById("clock").textContent).toBe("09:00");
-		expect(document.getElementById("active").textContent).toBe("2");
+		expect(document.getElementById("active").textContent).toBe("1");
 		expect(focusedName(ctx.home)).toBe("リビングの照明");
 		expect(document.querySelector(".hint__action").textContent).toBe("リビングの照明を操作する");
 	});
 
-	it("時計は10秒ごと、天気は10分ごと、スマホの台数は10秒ごとに更新する。close で止める", () => {
-		expect(ctx.timers.calls.map((c) => c[1])).toEqual([CLOCK_INTERVAL_MS, WEATHER_INTERVAL_MS, PHONES_INTERVAL_MS]);
+	it("時計は10秒ごと、天気は10分ごとに更新する。close で止める", () => {
+		expect(ctx.timers.calls.map((c) => c[1])).toEqual([CLOCK_INTERVAL_MS, WEATHER_INTERVAL_MS]);
 		ctx.handle.close();
-		expect(ctx.timers.cleared).toEqual([1, 2, 3]);
-	});
-});
-
-describe("PC のカードの、接続中のスマホの台数(3.3・API-17)", () => {
-	const phones = () => document.querySelector('.card[data-id="pc-study"] .pc-phones').textContent;
-
-	it("API-17 の件数を出し、取り直したら変わる。家電の更新で描き直しても残る", async () => {
-		let list = [{ id: "a" }, { id: "b" }];
-		const api = fakeApi({ getPairedClients: async () => list });
-		const ctx = await start(api);
-		await new Promise((r) => setTimeout(r, 0));
-		expect(phones()).toBe("2");
-		list = [{ id: "a" }];
-		await ctx.timers.calls[2][0]();
-		expect(phones()).toBe("1");
-		api.handlers.device_state({ id: "pc-study", state: { cpu_percent: 50 }, updated_at: "x" });
-		expect(phones()).toBe("1");
-	});
-
-	it("取れなければ「—」", async () => {
-		await start(
-			fakeApi({
-				getPairedClients: async () => {
-					throw new ApiError(500, "INTERNAL_ERROR", "x");
-				},
-			}),
-		);
-		await new Promise((r) => setTimeout(r, 0));
-		expect(phones()).toBe("—");
+		expect(ctx.timers.cleared).toEqual([1, 2]);
 	});
 });
 
@@ -131,7 +102,7 @@ describe("SSE で届いた変化(7.3)", () => {
 		expect(focused.classList.contains("card--power")).toBe(true);
 		expect(focused.querySelector(".metric__value").textContent).toBe("25.5°");
 		expect(focusedName(ctx.home)).toBe("リビングのエアコン");
-		expect(document.getElementById("active").textContent).toBe("3");
+		expect(document.getElementById("active").textContent).toBe("2");
 	});
 
 	it("notification:未読数を増やす", () => {
@@ -165,7 +136,7 @@ describe("読み込みに失敗したとき", () => {
 			}),
 		);
 		expect(document.getElementById("w-temp").textContent).toBe("—");
-		expect(document.querySelectorAll("#device-cards .card")).toHaveLength(5);
+		expect(document.querySelectorAll("#device-cards .card")).toHaveLength(4);
 	});
 
 	it("サーバにつながらなくても、フォーカスは1つに当たる(4.2 の1)", async () => {
@@ -183,7 +154,7 @@ describe("読み込みに失敗したとき", () => {
 		const ctx = await start(api);
 		api.getDevices.mockRejectedValueOnce(new ApiError(0, "NETWORK_ERROR", "x"));
 		await api.handlers.resync();
-		expect(document.querySelectorAll("#device-cards .card")).toHaveLength(5);
+		expect(document.querySelectorAll("#device-cards .card")).toHaveLength(4);
 		expect(ctx.errors).toHaveLength(1);
 	});
 });

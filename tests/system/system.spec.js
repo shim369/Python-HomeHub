@@ -42,14 +42,13 @@ test("ST-001 Oracle 構成で一通り操作できる(家電・シーン・通�
 	await expect(page.locator("#screen-settings")).toBeVisible();
 	await page.keyboard.press("g");
 
-	// スマホ(demo はペアリングなし):家電タブで照明を切り替えると TV に出る
+	// スマホ(demo はペアリングなし):照明を切り替えると TV に出る
 	const context = await browser.newContext(PHONE);
 	const phone = await context.newPage();
 	await phone.goto("/remote/");
-	await expect(phone.locator(".pc__name")).toHaveText("書斎のPC");
 	await phone.waitForTimeout(500);
-	await phone.getByRole("tab", { name: "家電" }).tap();
 	const button = phone.getByRole("button", { name: "リビングの照明の電源" });
+	await expect(button).toBeVisible();
 	const pressed = await button.getAttribute("aria-pressed");
 	await button.tap();
 	const expected = pressed === "true" ? /card--idle/ : /card--power/;
@@ -101,7 +100,7 @@ test("ST-PERF-003 初回表示:TV は 3 秒以内、スマホは 2 秒以内", a
 	const phonePage = await phone.newPage();
 	t0 = Date.now();
 	await phonePage.goto("/remote/");
-	await expect(phonePage.locator(".pc__name")).toHaveText(/./);
+	await expect(phonePage.getByRole("button", { name: "リビングの照明の電源" })).toBeVisible();
 	const phoneMs = Date.now() - t0;
 	await phone.close();
 

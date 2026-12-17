@@ -86,7 +86,7 @@ function nearestInRow(positions, row, col) {
 /**
  * グループの中で、指定した向きの隣の要素の位置を返す。
  * グループの端で、その向きに要素がなければ -1(4.2 の3:反対側へはループしない)。
- * 幅が2列以上の要素は、いちばん左の列の位置として上下に動く(4.3:PC から↑で2列目)。
+ * 幅が2列以上の要素は、いちばん左の列の位置として上下に動く(4.6)。
  * @param {{row: number, col: number, span: number}[]} positions layout() の結果
  * @param {number} index 今の要素の位置
  * @param {string} direction "up" / "down" / "left" / "right"

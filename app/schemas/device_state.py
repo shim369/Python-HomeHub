@@ -37,17 +37,11 @@ class DoorbellChange(_StateChange):
     """ドアホンは操作不可(7.1)。どの項目も受け付けない。"""
 
 
-class PcChange(_StateChange):
-    volume: int | None = Field(None, ge=0, le=100)
-    muted: bool | None = None
-
-
 STATE_CHANGE_MODELS: dict[str, type[_StateChange]] = {
     "light": LightChange,
     "aircon": AirconChange,
     "curtain": CurtainChange,
     "doorbell": DoorbellChange,
-    "pc": PcChange,
 }
 
 

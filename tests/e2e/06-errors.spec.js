@@ -37,5 +37,5 @@ test("IT-ERR-003 サーバに接続できないときは全画面のエラー。
 	await page.unroute("**/api/v1/**");
 	await press(page, "Enter");
 	await expect(page.locator("#offline")).toBeHidden();
-	await expect(page.locator(".main .card")).toHaveCount(5);
+	await expect(page.locator(".main .card")).toHaveCount(4);
 });

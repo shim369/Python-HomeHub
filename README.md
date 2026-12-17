@@ -1,7 +1,7 @@
 # Python-HomeHub
 
-家のテレビ(TV のブラウザ)とスマホから、家電と Mac を操作するホームハブです。
-照明・エアコン・カーテン・ドアホンはシミュレーションで、Mac(音量・スライド送り・アプリ起動・スリープ)は実際に操作できます。
+家のテレビ(TV のブラウザ)とスマホから、家電を操作するホームハブです。
+照明・エアコン・カーテン・ドアホンはシミュレーションです(実物の家電は動きません)。
 
 - TV 画面:リモコン(上下左右・決定・戻る・カラーボタン)だけで操作する 10 フィート UI
 - スマホ画面:同じ Wi-Fi のスマホで、TV に出た PIN を入れて接続するリモコン(PWA)
@@ -20,7 +20,7 @@
  │ security.py   LAN 内だけ・スマホはトークン・回数制限・CSP │
  │ routers/      API-01〜18(/api/v1/...)と SSE           │
  │ services/     状態の変更・保存・履歴・SSE への配信       │
- │ drivers/      家電ごとの状態の計算(シミュレータ・Mac)   │
+ │ drivers/      家電ごとの状態の計算(シミュレータ)        │
  │ db/           SQLAlchemy(SQLite。Oracle にも対応する型) │
  │ clients/      天気(Open-Meteo)                       │
  └──────────────────────────────────────────────────────┘
@@ -32,7 +32,6 @@
 | web/tv/ | TV 画面。ビルドなしの ES2017(ES modules)。フォーカス管理は js/focus.js |
 | web/remote/ | スマホ画面(SC-09 リモコン・SC-10 ペアリング)。manifest と icon でホーム画面に追加できる |
 | web/shared/js/ | TV とスマホで共通の API の呼び出し・状態・DOM の部品 |
-| config/apps.yaml | スマホから起動を許可するアプリ |
 | tests/ | pytest(サーバ)、Vitest(画面。tests/web/)、Playwright(結合テスト tests/e2e/・システムテスト tests/system/) |
 | Dockerfile・docker-compose.yml・render.yaml | demo モードのコンテナ、demo + Oracle の動作確認、公開先(Render)の設定 |
 | docs/ | 設計書、仮で決めたことの一覧(questions.md)、コードを読む順番、テスト仕様書と報告(test/) |
@@ -60,21 +59,6 @@ uv run uvicorn app.main:app --reload      # 起動
 
 接続したスマホは TV の設定画面で確認・解除できます。解除されたスマホは次の操作で PIN の入力画面に戻ります。
 
-### Mac を実際に操作する
-
-`APP_MODE=local` かつ macOS で動かすと、PC は実機を操作します(`PC_CONTROL=false` にするとシミュレーション)。
-
-| 操作 | 使うもの | 必要な許可 |
-| --- | --- | --- |
-| 音量・ミュート | `osascript` | なし |
-| スライド送り(前へ・次へ・終了) | `pyautogui` で ← → Esc を前面のウィンドウに送る | アクセシビリティ |
-| アプリ起動 | `open -a`(config/apps.yaml にあるものだけ) | なし |
-| スリープ | `pmset sleepnow` | なし |
-
-スライド送りには、サーバを起動したアプリ(ターミナルや VS Code)にアクセシビリティの許可が必要です。
-「システム設定」→「プライバシーとセキュリティ」→「アクセシビリティ」でそのアプリをオンにし、サーバを起動し直してください。
-許可がないときは起動時に警告ログを出し、スライド送りを使えない状態にします。
-
 ### 開発用の API(demo モードでは使えない)
 
 ```sh
@@ -86,7 +70,7 @@ curl -X POST localhost:8000/api/v1/dev/reset                               # す
 
 ## demo モード・Docker・Oracle
 
-`APP_MODE=demo` は公開デモ用です。PC もシミュレーションになり、ペアリングなしで誰でも操作できます。
+`APP_MODE=demo` は公開デモ用です。ペアリングなしで誰でも操作できます。
 開発用 API と /docs は出さず、家電・シーン・通知を 1 時間ごとに初期状態に戻し、HSTS を返します(SEC-10・11・15)。
 
 ```sh
@@ -95,7 +79,7 @@ open http://localhost:8080/tv/
 docker compose down -v              # 止めて、Oracle のデータも消す
 ```
 
-local モードはコンテナでは動かしません(コンテナの中からは Mac を操作できないため)。
+local モードはコンテナでは動かしません(PIN の発行を、サーバを動かしている PC 自身からだけ受け付けるため)。
 
 ### 公開(Render)
 
@@ -107,10 +91,9 @@ Dockerfile からデモが立ち上がります(HTTPS は Render が行う。DB 
 local モードは家の中だけで使う前提の作りです。インターネットに公開しないでください(公開してよいのは demo モードだけ)。
 
 - LAN(10.0.0.0/8・172.16.0.0/12・192.168.0.0/16)と localhost 以外からの接続は 403
-- localhost(サーバを動かしている Mac)以外からの API は、ペアリングで受け取ったトークンが必要
+- localhost(サーバを動かしている PC)以外からの API は、ペアリングで受け取ったトークンが必要
 - 通信は HTTP なので、同じ Wi-Fi の人にはトークンが見えます。信頼できる家庭の Wi-Fi でだけ使ってください
-- スリープ・アプリ起動は 1 分に 3 回まで、PIN の入力は 1 分に 5 回まで。スリープはスマホで確認してから送る
-- 起動できるアプリは config/apps.yaml にあるものだけ(任意のコマンドは送れない)
+- PIN の入力は 1 分に 5 回まで、状態を変える操作は 1 分に 120 回まで
 
 ## テスト
 
@@ -130,5 +113,4 @@ uvx pip-audit -r <(uv export --frozen --no-hashes)     # 依存ライブラリ�
 TEST_DATABASE_URL='oracle+oracledb://homehub:homehub-dev@localhost:1521/?service_name=FREEPDB1' uv run pytest --no-cov
 ```
 
-テストは Mac を実際に操作しません(`PC_CONTROL=false` にしている)。
-Mac とスマホでの確認は手で行います(docs/test/device-checklist.md)。結果は docs/test/report.md にまとめています。
+スマホの実機での確認は手で行います(docs/test/device-checklist.md)。結果は docs/test/report.md にまとめています。

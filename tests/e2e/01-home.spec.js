@@ -17,8 +17,8 @@ test("IT-HOME-002 家電カードの1行目から↑で、部屋タブの選択�
 });
 
 test("IT-HOME-003 部屋タブの右端から→で通知・設定ボタンに移り、右端では動かない", async ({ page }) => {
-	await press(page, "ArrowUp", "ArrowRight", "ArrowRight", "ArrowRight");
-	expect(await focused(page)).toBe("tab:study");
+	await press(page, "ArrowUp", "ArrowRight", "ArrowRight");
+	expect(await focused(page)).toBe("tab:bedroom");
 	await press(page, "ArrowRight");
 	expect(await focused(page)).toBe("通知");
 	await press(page, "ArrowRight", "ArrowRight");
@@ -26,9 +26,9 @@ test("IT-HOME-003 部屋タブの右端から→で通知・設定ボタンに�
 });
 
 test("IT-HOME-004 通知ボタンから←で、最後に選んでいた部屋タブに戻る", async ({ page }) => {
-	await press(page, "ArrowUp", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
+	await press(page, "ArrowUp", "ArrowRight", "ArrowRight", "ArrowRight");
 	await press(page, "ArrowLeft");
-	expect(await focused(page)).toBe("tab:study");
+	expect(await focused(page)).toBe("tab:bedroom");
 });
 
 test("IT-HOME-005 部屋タブの決定で、下のカードがその部屋の家電に切り替わる", async ({ page }) => {
@@ -48,19 +48,19 @@ test("IT-HOME-007 シーンの右の列から→で、家電カードの最後�
 	expect(await focused(page)).toBe("doorbell-living");
 });
 
-test("IT-HOME-008 PC のカードは2列分:エアコンから↓で PC、PC から↑で2列目のエアコン", async ({ page }) => {
+test("IT-HOME-008 同じ列の下にカードがなければ、左側の一番近いカードに移る:エアコンから↓でドアホン、↑で照明", async ({ page }) => {
 	await press(page, "ArrowRight", "ArrowDown");
-	expect(await focused(page)).toBe("pc-study");
+	expect(await focused(page)).toBe("doorbell-living");
 	await press(page, "ArrowUp");
-	expect(await focused(page)).toBe("ac-living");
+	expect(await focused(page)).toBe("light-living");
 });
 
 test("IT-HOME-009 端では動かない(最終行の↓、3列目の→、シーンの上の行の↑・左の列の←)", async ({ page }) => {
 	await press(page, "ArrowRight", "ArrowRight", "ArrowRight");
 	expect(await focused(page)).toBe("curtain-bedroom");
 	await press(page, "ArrowDown", "ArrowDown");
-	expect(await focused(page)).toBe("pc-study");
-	await press(page, "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowLeft");
+	expect(await focused(page)).toBe("doorbell-living");
+	await press(page, "ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowLeft");
 	expect(await focused(page)).toBe("scene:good-night");
 });
 
