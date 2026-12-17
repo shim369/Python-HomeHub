@@ -81,6 +81,17 @@ docker compose down -v              # 止めて、Oracle のデータも消す
 
 local モードはコンテナでは動かしません(PIN の発行を、サーバを動かしている PC 自身からだけ受け付けるため)。
 
+### cloud モード(承認した端末だけが使える)
+
+`APP_MODE=cloud` は、公開環境で自分が使うためのモードです。テレビに出た6桁のコードを、持ち主のスマホで承認してつなぎます(設計書 5.6)。
+
+```sh
+uv run python -m app.passphrase     # 持ち主の合言葉(16文字以上)からハッシュを作る
+APP_MODE=cloud OWNER_PASSPHRASE_HASH='scrypt:…' uv run uvicorn app.main:app
+```
+
+手元で試すときは http://localhost:8000/tv/ を開いてください(HTTPS ではない IP アドレスでは、接続を保存できません)。
+
 ### 公開(Render)
 
 render.yaml に設定があります。Render の画面で New → Blueprint → このリポジトリを選ぶと、
@@ -88,7 +99,7 @@ Dockerfile からデモが立ち上がります(HTTPS は Render が行う。DB 
 
 ## セキュリティの前提
 
-local モードは家の中だけで使う前提の作りです。インターネットに公開しないでください(公開してよいのは demo モードだけ)。
+local モードは家の中だけで使う前提の作りです。インターネットに公開しないでください(公開してよいのは demo と cloud モードだけ)。
 
 - LAN(10.0.0.0/8・172.16.0.0/12・192.168.0.0/16)と localhost 以外からの接続は 403
 - localhost(サーバを動かしている PC)以外からの API は、ペアリングで受け取ったトークンが必要

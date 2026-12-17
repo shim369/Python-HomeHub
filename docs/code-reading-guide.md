@@ -95,6 +95,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | app/routers/events.py | API-12(SSE)。同時接続数の上限 | 5.2・7.3・SEC-13 |
 | app/routers/pairing.py | API-15〜18(PIN の発行は PC 自身からだけ) | 5.4 |
 | app/routers/dev.py | 開発用:ドアホンを鳴らす・家電をオフラインにする(demo では登録しない) | 7.2 |
+| app/services/device_auth.py、app/routers/auth.py、app/passphrase.py | cloud モードの端末の承認と、合言葉 | 5.6・SEC-18・19 |
 | app/security.py | LAN の外は 403、スマホはトークン必須、更新系の回数制限、CSP ヘッダー | SEC-01・03・07・12 |
 | app/routers/health.py | API-13 | 5.1 |
 | テスト:tests/test_api.py、tests/test_weather.py、tests/test_security.py | 各 API の正常系とエラー(404・409・503・502・400)、LAN・トークン・回数制限・ペアリング | |
@@ -125,6 +126,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | web/tv/js/screens/device.js | SC-02 家電操作。楽観的更新と、0.5 秒まとめて送信 | 3.4・8.1 |
 | web/tv/js/screens/scenes.js、notifications.js、settings.js | SC-03・04・05 | 3.1・8.3 |
 | web/tv/js/screens/dialog.js、alert.js、offline.js | SC-06・07・08(重ねて出す表示) | 3.1・8.1 |
+| web/tv/js/screens/connect.js、web/shared/js/device-auth.js | SC-11 接続コード。コードを出して承認を待つ処理は、スマホと共通(cloud モード) | 5.6 |
 | web/tv/js/main.js | 全部を組み立てるところ。最後に読むと全体がつながる | 2.3 |
 | テスト:tests/web/focus.test.js、home*.test.js、router.test.js、screens.test.js | | |
 
@@ -136,6 +138,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | web/remote/js/pair.js | SC-10。PIN の入力とトークンの保存 | 3.5・5.4・8.1 |
 | web/remote/js/devices.js | SC-09。部屋ごとの家電のカード(電源・カーテンの開け閉め)と、シーン | 3.5 |
 | web/remote/js/sheet.js | SC-09 の操作パネル。明るさ・温度・モード・開き具合 | 3.5 |
+| web/remote/js/login.js、clients.js | SC-12 ログイン・SC-13 端末の管理(cloud モード) | 5.6 |
 | web/remote/js/ui.js、main.js | 画面下部のメッセージ・接続エラーの帯、全体の組み立て(401 で SC-10 へ) | 8.1 |
 | テスト:tests/web/remote.test.js | | |
 
