@@ -475,38 +475,8 @@ input:focus-visible {
 	outline-offset: -4px;
 }
 
-.power,
-.moves {
+.power {
 	z-index: 2;
-}
-
-.hue-curtain.device {
-	min-height: 128px;
-}
-
-.moves {
-	position: relative;
-	flex-shrink: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-.move {
-	width: 76px;
-	border-radius: 14px;
-	background: rgba(255, 255, 255, 0.16);
-	font-size: 15px;
-	font-weight: 700;
-}
-
-.device.is-on .move {
-	background: #0c1a20;
-	color: #f2f6f6;
-}
-
-.move.is-busy {
-	opacity: 0.55;
 }
 
 .has-sheet,

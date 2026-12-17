@@ -1,7 +1,7 @@
 /**
  * SC-09 スマホリモコン(設計書 3.5)。
  *
- * 部屋ごとに家電を並べる。照明・エアコンは電源、カーテンは「開ける」「閉める」をカードに置き、明るさ・温度などは
+ * 部屋ごとに家電を並べる。照明・エアコンの電源と、カーテンの開け閉めのスイッチをカードに置き、明るさ・温度などは
  * カードを押して開くパネル(sheet.js)で変える。ドアホンは表示だけ。
  * 下にシーンのボタンを並べる(API-06)。上に稼働中の台数を出す。
  * 家電の状態が変わったときは、その家電のカードだけを書き換える。要素を作り直さないので、押している途中の
@@ -31,6 +31,7 @@ export function createDevicesPanel(doc, deps) {
 	var root = doc.getElementById("devices");
 	var summary = doc.getElementById("summary");
 	var rows = {}; // 家電 ID → その行を今の状態に書き換える関数
+	var curtainTargets = {}; // 動いているカーテンの ID → 押した向き(true=開ける)
 	var sender = createSender({
 		api: api,
 		store: store,
@@ -46,10 +47,38 @@ export function createDevicesPanel(doc, deps) {
 		return sender.send(device.id, { power: !device.state.power });
 	}
 
-	/** カーテンを動かす。開き具合はサーバから届く値で少しずつ変わるので、先に変えるのは「動作中」だけ */
-	function moveCurtain(device, position, target) {
+	/** スイッチがオンか。カーテンは開いていればオンで、動いている間は押した向きを出す */
+	function isSwitchOn(device) {
+		if (device.type !== "curtain") {
+			return Boolean(device.state.power);
+		}
+		if (!device.state.moving) {
+			delete curtainTargets[device.id];
+		}
+		return device.id in curtainTargets ? curtainTargets[device.id] : device.state.position > 0;
+	}
+
+	/**
+	 * カーテンを全開(100%)か全閉(0%)にする。開き具合はサーバから届く値で少しずつ変わるので、先に変えるのは
+	 * 「動作中」とスイッチの向きだけ。動作中でもサーバに送り、断られたら元に戻して理由を出す(8.1 DEVICE_BUSY)
+	 */
+	function toggleCurtain(device, target) {
+		var before = curtainTargets[device.id];
+		var open = !isSwitchOn(device);
 		feedback(target, deps.nav);
-		return sender.send(device.id, { position: position }, 0, { moving: true });
+		curtainTargets[device.id] = open;
+		return sender.send(device.id, { position: open ? 100 : 0 }, 0, { moving: true }).then(function (ok) {
+			if (!ok) {
+				if (before === undefined) {
+					delete curtainTargets[device.id];
+				} else {
+					curtainTargets[device.id] = before;
+				}
+				if (rows[device.id]) {
+					rows[device.id]();
+				}
+			}
+		});
 	}
 
 	function runScene(scene, target) {
@@ -88,24 +117,12 @@ export function createDevicesPanel(doc, deps) {
 			});
 			row.insertBefore(open, row.firstChild);
 		}
-		var moves = [];
-		if (d.type === "curtain") {
-			moves = [["開ける", 100], ["閉める", 0]].map(function (m) {
-				var b = button(doc, "move", m[0]);
-				b.setAttribute("aria-label", d.name + "を" + m[0]);
-				b.addEventListener("click", function () {
-					moveCurtain(d, m[1], b);
-				});
-				return b;
-			});
-			row.appendChild(append(el(doc, "div", "moves"), moves));
-		}
 		var power = null;
-		if (d.state && "power" in d.state) {
+		if (d.type === "curtain" || (d.state && "power" in d.state)) {
 			power = button(doc, "power");
-			power.setAttribute("aria-label", d.name + "の電源");
+			power.setAttribute("aria-label", d.name + (d.type === "curtain" ? "の開け閉め" : "の電源"));
 			power.addEventListener("click", function () {
-				togglePower(d, power);
+				(d.type === "curtain" ? toggleCurtain : togglePower)(d, power);
 			});
 			row.appendChild(power);
 		}
@@ -123,13 +140,8 @@ export function createDevicesPanel(doc, deps) {
 			if (open) {
 				open.disabled = !d.online;
 			}
-			moves.forEach(function (b) {
-				b.disabled = !d.online;
-				// 動作中は薄くする。押されたらサーバに送り、断られたら理由を出す(8.1 DEVICE_BUSY)
-				b.classList.toggle("is-busy", Boolean(d.state.moving));
-			});
 			if (power) {
-				power.setAttribute("aria-pressed", String(Boolean(d.state.power)));
+				power.setAttribute("aria-pressed", String(isSwitchOn(d)));
 				power.disabled = !d.online;
 			}
 		};

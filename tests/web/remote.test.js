@@ -187,10 +187,10 @@ describe("SC-09 家電とシーン", () => {
 		return { tab, api, root: document.getElementById("devices") };
 	}
 
-	it("部屋ごとに並べ、電源のある家電だけ ON/OFF ボタンを出す", () => {
+	it("部屋ごとに並べ、ドアホン以外にスイッチを出す", () => {
 		const { root } = setup();
 		expect(Array.from(root.querySelectorAll(".panel__title")).map((h) => h.textContent)).toEqual(["リビング", "寝室", "シーン"]);
-		expect(root.querySelectorAll(".power")).toHaveLength(2); // 照明・エアコン
+		expect(root.querySelectorAll(".power")).toHaveLength(3); // 照明・エアコン・カーテン
 	});
 
 	it("電源を先に切り替え、失敗したら戻す", async () => {
@@ -301,26 +301,57 @@ describe("SC-09 細かい操作(3.5)", () => {
 		root = document.getElementById("devices");
 	});
 
-	it("カーテンはカードの「開ける」「閉める」ですぐ動かす。先に変えるのは「動作中」だけ", async () => {
+	const curtainSwitch = () => byLabel("寝室のカーテンの開け閉め");
+	const pressed = () => curtainSwitch().getAttribute("aria-pressed");
+
+	it("カーテンのスイッチ:押した向きにすぐ変わり、動いている間もそのまま。開き具合は届いた値で変わる", async () => {
 		api.updateDeviceState.mockResolvedValue({ id: "curtain-bedroom", online: true, state: { position: 100, moving: true } });
-		byLabel("寝室のカーテンを閉める").click();
+		expect(pressed()).toBe("true");
+		curtainSwitch().click();
 		expect(api.updateDeviceState).toHaveBeenCalledWith("curtain-bedroom", { position: 0 });
 		expect(state("curtain-bedroom")).toEqual({ position: 100, moving: true });
-		expect(byLabel("寝室のカーテンを開ける").classList.contains("is-busy")).toBe(true);
+		expect(pressed()).toBe("false");
 		await flush();
+		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 40 } });
+		expect(pressed()).toBe("false");
 		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 0, moving: false } });
-		expect(byLabel("寝室のカーテンを開ける").classList.contains("is-busy")).toBe(false);
-		byLabel("寝室のカーテンを開ける").click();
+		expect(pressed()).toBe("false");
+		curtainSwitch().click();
 		expect(api.updateDeviceState).toHaveBeenLastCalledWith("curtain-bedroom", { position: 100 });
+		expect(pressed()).toBe("true");
 	});
 
-	it("動作中に押して断られたら、元に戻して理由を出す", async () => {
+	it("カーテンのスイッチ:途中まで開いていればオンで、押すと閉める。ほかの画面から動かしたときも追いつく", () => {
+		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 30 } });
+		expect(pressed()).toBe("true");
+		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 0, moving: false } });
+		expect(pressed()).toBe("false");
+		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 10, moving: true } });
+		expect(pressed()).toBe("true");
+		curtainSwitch().click();
+		expect(api.updateDeviceState).toHaveBeenLastCalledWith("curtain-bedroom", { position: 0 });
+	});
+
+	it("カーテンのスイッチ:断られたら、スイッチも元に戻して理由を出す", async () => {
 		const err = new ApiError(409, "DEVICE_BUSY", "x");
 		api.updateDeviceState.mockRejectedValue(err);
-		byLabel("寝室のカーテンを閉める").click();
+		curtainSwitch().click();
+		expect(pressed()).toBe("false");
 		await flush();
 		expect(message.error).toHaveBeenCalledWith(err, "寝室のカーテン");
 		expect(state("curtain-bedroom")).toEqual({ position: 100, moving: false });
+		expect(pressed()).toBe("true");
+	});
+
+	it("カーテンのスイッチ:動作中に逆に押して断られたら、動いている向きに戻す", async () => {
+		api.updateDeviceState.mockResolvedValueOnce({ id: "curtain-bedroom", online: true, state: { position: 100, moving: true } });
+		curtainSwitch().click(); // 閉める
+		await flush();
+		api.updateDeviceState.mockRejectedValueOnce(new ApiError(409, "DEVICE_BUSY", "x"));
+		curtainSwitch().click(); // 途中で開けようとして断られる
+		expect(pressed()).toBe("true");
+		await flush();
+		expect(pressed()).toBe("false");
 	});
 
 	it("照明:動かしている間は画面だけ変え、まとめて1回で送る。指を離したらすぐ送る", async () => {
@@ -402,7 +433,7 @@ describe("SC-09 細かい操作(3.5)", () => {
 		expect(sheet().hidden).toBe(true);
 		expect(message.show).toHaveBeenCalledWith("寝室のカーテンに接続できません", "error");
 		expect(byLabel("寝室のカーテンを細かく操作する").disabled).toBe(true);
-		expect(byLabel("寝室のカーテンを開ける").disabled).toBe(true);
+		expect(curtainSwitch().disabled).toBe(true);
 	});
 
 	it("ドアホンは表示だけ", () => {

@@ -55,14 +55,14 @@ test("IT-RMT-007 スマホでシーンを実行すると、結果を画面下部
 	await expect(phone.locator("#message")).toHaveText("「おやすみ」を実行しました");
 });
 
-test("IT-RMT-009 スマホのカードの「閉める」でカーテンが動き、TV にも出る", async ({ browser, page, baseURL }) => {
+test("IT-RMT-009 スマホのカードのスイッチでカーテンが動き、TV にも出る", async ({ browser, page, baseURL }) => {
 	await openTv(page);
 	const phone = await openPhone(browser, baseURL);
 	const row = phone.locator(".device.hue-curtain");
-	await phone.getByRole("button", { name: "寝室のカーテンを閉める" }).tap();
+	await phone.getByRole("button", { name: "寝室のカーテンの開け閉め" }).tap();
 	await expect(row).toContainText("動作中");
 	await expect(page.locator('.card[data-id="curtain-bedroom"]')).toContainText("動作中");
-	await phone.getByRole("button", { name: "寝室のカーテンを開ける" }).tap(); // 動作中は断られる
+	await phone.getByRole("button", { name: "寝室のカーテンの開け閉め" }).tap(); // 動作中は断られる
 	await expect(phone.locator("#message")).toHaveText("寝室のカーテンが動作中です。少し待ってから操作してください");
 	await expect(row).toContainText("閉まっています", { timeout: 15000 });
 });

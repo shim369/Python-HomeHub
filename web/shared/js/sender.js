@@ -20,11 +20,11 @@ export function createSender(deps) {
 	var timers = deps.timers || window;
 	var waiting = {}; // 家電 ID → { changes: まだ送っていない変更, before: 変える前の値, timer }
 
-	/** まだ送っていない変更を送る。なければ何もしない */
+	/** まだ送っていない変更を送る。なければ何もしない。失敗したときだけ false で終わる */
 	function flush(id) {
 		var w = waiting[id];
 		if (!w) {
-			return Promise.resolve();
+			return Promise.resolve(true);
 		}
 		if (w.timer) {
 			timers.clearTimeout(w.timer);
@@ -41,6 +41,7 @@ export function createSender(deps) {
 					}
 				});
 				store.applyDeviceState({ id: id, state: state, updated_at: res.updated_at, online: res.online });
+				return true;
 			},
 			function (err) {
 				var d = store.findDevice(id);
@@ -49,6 +50,7 @@ export function createSender(deps) {
 					store.applyDeviceState({ id: id, state: {}, online: false });
 				}
 				deps.onError(err, d ? d.name : "");
+				return false;
 			},
 		);
 	}
