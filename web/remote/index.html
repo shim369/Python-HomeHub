@@ -60,6 +60,18 @@
 		</header>
 		<main class="panels" id="devices" aria-label="家電"></main>
 
+		<!-- 家電のカードを押すと下から開く操作パネル(js/sheet.js) -->
+		<div class="sheet" id="sheet" hidden>
+			<div class="sheet__backdrop"></div>
+			<section class="sheet__panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+				<header class="sheet__head">
+					<h2 class="sheet__title" id="sheet-title"></h2>
+					<button class="sheet__close" type="button">閉じる</button>
+				</header>
+				<div class="sheet__body"></div>
+			</section>
+		</div>
+
 		<!-- 失敗したときの理由など(8.1「スマホは画面下部」) -->
 		<p class="message" id="message" role="status" aria-live="polite" hidden></p>
 	</div>

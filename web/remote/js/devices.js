@@ -1,7 +1,8 @@
 /**
  * SC-09 スマホリモコン(設計書 3.5)。
  *
- * 部屋ごとに家電を並べ、電源の ON/OFF だけを操作できる(電源のある照明・エアコン)。細かい操作は TV で行う。
+ * 部屋ごとに家電を並べる。照明・エアコンは電源、カーテンは「開ける」「閉める」をカードに置き、明るさ・温度などは
+ * カードを押して開くパネル(sheet.js)で変える。ドアホンは表示だけ。
  * 下にシーンのボタンを並べる(API-06)。上に稼働中の台数を出す。
  * 家電の状態が変わったときは、その家電のカードだけを書き換える。要素を作り直さないので、押している途中の
  * ボタンが消えず、スイッチと絵の動きも途切れない。
@@ -10,6 +11,8 @@
 
 import { createArt } from "../../shared/js/art.js";
 import { icon, isActive, SCENE_UI, shortName, viewOf } from "../../shared/js/looks.js";
+import { createSender } from "../../shared/js/sender.js";
+import { createSheet, hasSheet } from "./sheet.js";
 import { append, button, clear, el, feedback } from "./ui.js";
 
 /**
@@ -20,6 +23,7 @@ import { append, button, clear, el, feedback } from "./ui.js";
  * @param {object} deps.store
  * @param {object} deps.message ui.js の createMessage
  * @param {Navigator} [deps.nav] 振動(テスト用)
+ * @param {object} [deps.timers] setTimeout・clearTimeout の代わり(テスト用)
  */
 export function createDevicesPanel(doc, deps) {
 	var api = deps.api;
@@ -27,18 +31,25 @@ export function createDevicesPanel(doc, deps) {
 	var root = doc.getElementById("devices");
 	var summary = doc.getElementById("summary");
 	var rows = {}; // 家電 ID → その行を今の状態に書き換える関数
+	var sender = createSender({
+		api: api,
+		store: store,
+		timers: deps.timers,
+		onError: function (err, name) {
+			deps.message.error(err, name);
+		},
+	});
+	var sheet = createSheet(doc, { store: store, sender: sender, message: deps.message, nav: deps.nav });
 
 	function togglePower(device, target) {
-		var next = !device.state.power;
 		feedback(target, deps.nav);
-		store.applyDeviceState({ id: device.id, state: { power: next } }); // 先に画面を変える
-		return api.updateDeviceState(device.id, { power: next }).catch(function (err) {
-			store.applyDeviceState({ id: device.id, state: { power: !next } });
-			if (err && err.code === "DEVICE_OFFLINE") {
-				store.applyDeviceState({ id: device.id, state: {}, online: false });
-			}
-			deps.message.error(err, device.name);
-		});
+		return sender.send(device.id, { power: !device.state.power });
+	}
+
+	/** カーテンを動かす。開き具合はサーバから届く値で少しずつ変わるので、先に変えるのは「動作中」だけ */
+	function moveCurtain(device, position, target) {
+		feedback(target, deps.nav);
+		return sender.send(device.id, { position: position }, 0, { moving: true });
 	}
 
 	function runScene(scene, target) {
@@ -66,6 +77,29 @@ export function createDevicesPanel(doc, deps) {
 			createArt(doc, d.type, "device__art"),
 			append(el(doc, "div", "device__body"), [el(doc, "span", "device__name", shortName(d, roomName)), value, note]),
 		]);
+		// カード全体に重ねる透明なボタン。電源などのボタンはこの上に置く
+		var open = null;
+		if (hasSheet(d)) {
+			open = button(doc, "device__open");
+			open.setAttribute("aria-label", d.name + "を細かく操作する");
+			open.setAttribute("aria-haspopup", "dialog");
+			open.addEventListener("click", function () {
+				sheet.open(d.id, open);
+			});
+			row.insertBefore(open, row.firstChild);
+		}
+		var moves = [];
+		if (d.type === "curtain") {
+			moves = [["開ける", 100], ["閉める", 0]].map(function (m) {
+				var b = button(doc, "move", m[0]);
+				b.setAttribute("aria-label", d.name + "を" + m[0]);
+				b.addEventListener("click", function () {
+					moveCurtain(d, m[1], b);
+				});
+				return b;
+			});
+			row.appendChild(append(el(doc, "div", "moves"), moves));
+		}
 		var power = null;
 		if (d.state && "power" in d.state) {
 			power = button(doc, "power");
@@ -86,6 +120,14 @@ export function createDevicesPanel(doc, deps) {
 			unit.textContent = view.unit;
 			value.classList.toggle("is-number", view.unit !== "");
 			note.textContent = view.label + view.note;
+			if (open) {
+				open.disabled = !d.online;
+			}
+			moves.forEach(function (b) {
+				b.disabled = !d.online;
+				// 動作中は薄くする。押されたらサーバに送り、断られたら理由を出す(8.1 DEVICE_BUSY)
+				b.classList.toggle("is-busy", Boolean(d.state.moving));
+			});
 			if (power) {
 				power.setAttribute("aria-pressed", String(Boolean(d.state.power)));
 				power.disabled = !d.online;
@@ -151,5 +193,5 @@ export function createDevicesPanel(doc, deps) {
 		}
 	});
 
-	return { render: render, togglePower: togglePower, runScene: runScene };
+	return { render: render, runScene: runScene, closeSheet: sheet.close };
 }

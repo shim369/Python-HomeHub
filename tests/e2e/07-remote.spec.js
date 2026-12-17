@@ -55,6 +55,34 @@ test("IT-RMT-007 スマホでシーンを実行すると、結果を画面下部
 	await expect(phone.locator("#message")).toHaveText("「おやすみ」を実行しました");
 });
 
+test("IT-RMT-009 スマホのカードの「閉める」でカーテンが動き、TV にも出る", async ({ browser, page, baseURL }) => {
+	await openTv(page);
+	const phone = await openPhone(browser, baseURL);
+	const row = phone.locator(".device.hue-curtain");
+	await phone.getByRole("button", { name: "寝室のカーテンを閉める" }).tap();
+	await expect(row).toContainText("動作中");
+	await expect(page.locator('.card[data-id="curtain-bedroom"]')).toContainText("動作中");
+	await phone.getByRole("button", { name: "寝室のカーテンを開ける" }).tap(); // 動作中は断られる
+	await expect(phone.locator("#message")).toHaveText("寝室のカーテンが動作中です。少し待ってから操作してください");
+	await expect(row).toContainText("閉まっています", { timeout: 15000 });
+});
+
+test("IT-RMT-010 スマホでカードを押すとパネルが開き、明るさ・温度・モードを変えられる", async ({ browser, baseURL, request }) => {
+	const phone = await openPhone(browser, baseURL);
+	const state = async (id) => (await (await request.get("/api/v1/devices/" + id)).json()).state;
+	await phone.locator(".device.hue-light .device__name").tap({ force: true }); // カードのどこを押しても開く
+	const sheet = phone.getByRole("dialog");
+	await expect(sheet).toBeVisible();
+	await sheet.getByRole("slider").tap(); // 真ん中を押す
+	await expect.poll(async () => (await state("light-living")).brightness).toBeLessThan(70);
+	await sheet.getByRole("button", { name: "閉じる" }).tap();
+	await expect(sheet).toBeHidden();
+	await phone.getByRole("button", { name: "リビングのエアコンを細かく操作する" }).tap();
+	await sheet.getByRole("button", { name: "設定温度を下げる" }).tap();
+	await sheet.getByRole("button", { name: "暖房" }).tap();
+	await expect.poll(async () => [(await state("ac-living")).target_temp, (await state("ac-living")).mode]).toEqual([25.5, "heat"]);
+});
+
 test("IT-RMT-008 家電のデータが届くまで読み込み中の表示を出し、届いたら隠す(8.2)", async ({ browser, baseURL }) => {
 	const context = await browser.newContext(PHONE);
 	contexts.push(context);

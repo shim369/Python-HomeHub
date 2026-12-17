@@ -17,10 +17,8 @@ import { AIRCON_MODES, append, button, clear, dateTime, el, fmt1, icon, showToas
 import { createScreen } from "./base.js";
 import { createArt } from "../../../shared/js/art.js";
 import { viewOf } from "../../../shared/js/looks.js";
+import { createSender, SEND_DELAY_MS } from "../../../shared/js/sender.js";
 import { statusOf } from "./home-render.js";
-
-/** 続けて操作したとき、まとめて送るまでの待ち時間(3.4「連打は0.5秒まとめて送信」) */
-export var SEND_DELAY_MS = 500;
 
 var TEMP_MIN = 16;
 var TEMP_MAX = 30;
@@ -40,67 +38,28 @@ function clamp(v, min, max) {
 export function createDeviceScreen(doc, deps) {
 	var api = deps.api;
 	var store = deps.store;
-	var timers = deps.timers || window;
 	var root = doc.getElementById("screen-device");
 
 	var deviceId = null;
 	var unsubscribe = null;
-	var pending = {}; // まだ送っていない変更
-	var before = null; // まとめて送る前の値(失敗したら戻す)
-	var sendTimer = null;
 	var history = null; // ドアホンの履歴(API-07 の通知)
 
 	function device() {
 		return store.findDevice(deviceId);
 	}
 
-	/** まとめた変更を API-04 で送る。失敗したら元に戻す */
-	function flush() {
-		if (sendTimer) {
-			timers.clearTimeout(sendTimer);
-		}
-		sendTimer = null;
-		var changes = pending;
-		var prev = before;
-		var id = deviceId;
-		var d = device();
-		pending = {};
-		before = null;
-		if (!Object.keys(changes).length) {
-			return Promise.resolve();
-		}
-		return api.updateDeviceState(id, changes).then(
-			function (res) {
-				store.applyDeviceState({ id: res.id, state: res.state, updated_at: res.updated_at, online: res.online });
-			},
-			function (err) {
-				store.applyDeviceState({ id: id, state: prev || {} });
-				if (err && err.code === "DEVICE_OFFLINE") {
-					store.applyDeviceState({ id: id, state: {}, online: false });
-				}
-				toastError(doc, err, d ? d.name : "");
-			},
-		);
-	}
+	var sender = createSender({
+		api: api,
+		store: store,
+		timers: deps.timers,
+		onError: function (err, name) {
+			toastError(doc, err, name);
+		},
+	});
 
-	/** 変更を画面に先に当て、delay ミリ秒後にまとめて送る */
+	/** 変更を画面に先に当て、delay ミリ秒後にまとめて送る(省くとすぐ送る) */
 	function send(changes, delay) {
-		var d = device();
-		if (!d) {
-			return;
-		}
-		before = before || {};
-		Object.keys(changes).forEach(function (k) {
-			if (!(k in before)) {
-				before[k] = d.state[k];
-			}
-			pending[k] = changes[k];
-		});
-		store.applyDeviceState({ id: deviceId, state: changes });
-		if (sendTimer) {
-			timers.clearTimeout(sendTimer);
-		}
-		sendTimer = timers.setTimeout(flush, delay || 0);
+		sender.send(deviceId, changes, delay);
 	}
 
 	// ---------------------------------------------------------------- 部品
@@ -313,8 +272,8 @@ export function createDeviceScreen(doc, deps) {
 			return d && d.online ? COLUMNS[d.type] || 1 : 1;
 		},
 		onClose: function () {
-			if (sendTimer) {
-				flush(); // 閉じる前に、まだ送っていない変更を送る
+			if (deviceId) {
+				sender.flush(deviceId); // 閉じる前に、まだ送っていない変更を送る
 			}
 			if (unsubscribe) {
 				unsubscribe();
@@ -377,6 +336,5 @@ export function createDeviceScreen(doc, deps) {
 		},
 	});
 
-	screen.flush = flush;
 	return screen;
 }

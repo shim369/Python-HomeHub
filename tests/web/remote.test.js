@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../web/shared/js/api.js";
 import { createStore } from "../../web/shared/js/store.js";
 import { viewOf } from "../../web/shared/js/looks.js";
+import { SEND_DELAY_MS } from "../../web/shared/js/sender.js";
 import { createDevicesPanel } from "../../web/remote/js/devices.js";
 import { createPairScreen, createTokenStore, pairErrorMessage, TOKEN_KEY } from "../../web/remote/js/pair.js";
 import { createBanner, createMessage, feedback, MESSAGE_MS, RETRY_INTERVAL_MS } from "../../web/remote/js/ui.js";
@@ -270,6 +271,143 @@ describe("SC-09 家電とシーン", () => {
 		expect(text({ type: "curtain", online: true, state: { moving: false, position: 0 } })).toEqual(["閉", "閉まっています"]);
 		expect(text({ type: "doorbell", online: true, state: { last_ring_at: "2026-11-24T09:05:00+09:00" } })).toEqual(["待機中", "最後の呼び出し 11月24日 09:05"]);
 		expect(text({ type: "light", online: false, state: {} })).toEqual(["オフライン", "接続できません"]);
+	});
+});
+
+describe("SC-09 細かい操作(3.5)", () => {
+	let timers;
+	let api;
+	let root;
+	const sheet = () => document.getElementById("sheet");
+	const openCard = (name) => root.querySelector(`[aria-label="${name}を細かく操作する"]`).click();
+	const byLabel = (label) => document.querySelector(`[aria-label="${label}"]`);
+	const drag = (value) => {
+		const range = document.querySelector(".range");
+		range.value = String(value);
+		range.dispatchEvent(new Event("input"));
+		return range;
+	};
+	const state = (id) => store.findDevice(id).state;
+
+	beforeEach(() => {
+		document.getElementById("remote").hidden = false; // 隠れたままだとフォーカスできない
+		timers = fakeTimers();
+		// 本物と同じく、変えたあとの状態を返す
+		api = {
+			updateDeviceState: vi.fn(async (id, changes) => ({ id, online: true, state: Object.assign({}, state(id), changes) })),
+			runScene: vi.fn(),
+		};
+		createDevicesPanel(document, { api, store, message, timers, nav: {} }).render();
+		root = document.getElementById("devices");
+	});
+
+	it("カーテンはカードの「開ける」「閉める」ですぐ動かす。先に変えるのは「動作中」だけ", async () => {
+		api.updateDeviceState.mockResolvedValue({ id: "curtain-bedroom", online: true, state: { position: 100, moving: true } });
+		byLabel("寝室のカーテンを閉める").click();
+		expect(api.updateDeviceState).toHaveBeenCalledWith("curtain-bedroom", { position: 0 });
+		expect(state("curtain-bedroom")).toEqual({ position: 100, moving: true });
+		expect(byLabel("寝室のカーテンを開ける").classList.contains("is-busy")).toBe(true);
+		await flush();
+		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 0, moving: false } });
+		expect(byLabel("寝室のカーテンを開ける").classList.contains("is-busy")).toBe(false);
+		byLabel("寝室のカーテンを開ける").click();
+		expect(api.updateDeviceState).toHaveBeenLastCalledWith("curtain-bedroom", { position: 100 });
+	});
+
+	it("動作中に押して断られたら、元に戻して理由を出す", async () => {
+		const err = new ApiError(409, "DEVICE_BUSY", "x");
+		api.updateDeviceState.mockRejectedValue(err);
+		byLabel("寝室のカーテンを閉める").click();
+		await flush();
+		expect(message.error).toHaveBeenCalledWith(err, "寝室のカーテン");
+		expect(state("curtain-bedroom")).toEqual({ position: 100, moving: false });
+	});
+
+	it("照明:動かしている間は画面だけ変え、まとめて1回で送る。指を離したらすぐ送る", async () => {
+		openCard("リビングの照明");
+		expect(sheet().hidden).toBe(false);
+		expect(document.getElementById("sheet-title").textContent).toBe("リビングの照明");
+		expect(sheet().textContent).toContain("今はオフです");
+		drag(60);
+		const range = drag(40);
+		expect(sheet().querySelector(".reading__number").textContent).toBe("40");
+		expect(api.updateDeviceState).not.toHaveBeenCalled();
+		expect(Array.from(timers.pending.values()).map((t) => t.ms)).toEqual([SEND_DELAY_MS]);
+		range.dispatchEvent(new Event("change"));
+		await flush();
+		expect(api.updateDeviceState.mock.calls).toEqual([["light-living", { brightness: 40 }]]);
+		expect(timers.pending.size).toBe(0);
+		expect(document.querySelector(".range")).toBe(range); // 作り直さない
+	});
+
+	it("カーテン:指を離したときに送る。動かしている間は、届いた値でつまみを動かさない", () => {
+		openCard("寝室のカーテン");
+		const range = drag(30);
+		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 90 } });
+		expect(range.value).toBe("30");
+		expect(api.updateDeviceState).not.toHaveBeenCalled();
+		range.dispatchEvent(new Event("change"));
+		expect(api.updateDeviceState).toHaveBeenCalledWith("curtain-bedroom", { position: 30 });
+		expect(range.value).toBe("90"); // 離したあとは実際の開き具合
+		expect(sheet().textContent).toContain("動作中");
+	});
+
+	it("エアコン:温度は 0.5℃ ずつまとめて送り、モードはすぐ送る。端では押せない", async () => {
+		openCard("リビングのエアコン");
+		byLabel("設定温度を上げる").click();
+		byLabel("設定温度を上げる").click();
+		expect(sheet().querySelector(".reading__number").textContent).toBe("27.0");
+		timers.fire();
+		await flush();
+		expect(api.updateDeviceState.mock.calls).toEqual([["ac-living", { target_temp: 27 }]]);
+		const heat = Array.from(sheet().querySelectorAll(".mode")).find((b) => b.textContent === "暖房");
+		heat.click();
+		expect(api.updateDeviceState).toHaveBeenLastCalledWith("ac-living", { mode: "heat" });
+		expect(heat.getAttribute("aria-pressed")).toBe("true");
+		store.applyDeviceState({ id: "ac-living", state: { target_temp: 30 } });
+		expect(byLabel("設定温度を上げる").disabled).toBe(true);
+		expect(byLabel("設定温度を下げる").disabled).toBe(false);
+	});
+
+	it("送っている間に続けて操作しても、古い結果で画面が戻らない", async () => {
+		api.updateDeviceState.mockResolvedValue({ id: "ac-living", online: true, state: { target_temp: 26.5 } });
+		openCard("リビングのエアコン");
+		byLabel("設定温度を上げる").click();
+		timers.fire(); // 26.5 を送った
+		byLabel("設定温度を上げる").click(); // 返事の前に 27.0 にした
+		await flush();
+		expect(state("ac-living").target_temp).toBe(27);
+	});
+
+	it("「閉じる」・背景・Esc で閉じ、送っていない変更を送り、押したカードに戻る", () => {
+		openCard("リビングの照明");
+		expect(document.getElementById("devices").hasAttribute("inert")).toBe(true);
+		drag(20);
+		document.querySelector(".sheet__close").click();
+		expect(sheet().hidden).toBe(true);
+		expect(api.updateDeviceState).toHaveBeenCalledWith("light-living", { brightness: 20 });
+		expect(document.activeElement).toBe(byLabel("リビングの照明を細かく操作する"));
+		expect(document.getElementById("devices").hasAttribute("inert")).toBe(false);
+		openCard("リビングの照明");
+		document.querySelector(".sheet__backdrop").click();
+		expect(sheet().hidden).toBe(true);
+		openCard("リビングの照明");
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+		expect(sheet().hidden).toBe(true);
+	});
+
+	it("開いている家電がオフラインになったら、閉じて知らせる。オフラインの家電は開けない", () => {
+		openCard("寝室のカーテン");
+		store.applyDeviceState({ id: "curtain-bedroom", state: {}, online: false });
+		expect(sheet().hidden).toBe(true);
+		expect(message.show).toHaveBeenCalledWith("寝室のカーテンに接続できません", "error");
+		expect(byLabel("寝室のカーテンを細かく操作する").disabled).toBe(true);
+		expect(byLabel("寝室のカーテンを開ける").disabled).toBe(true);
+	});
+
+	it("ドアホンは表示だけ", () => {
+		const row = root.querySelector(".hue-doorbell");
+		expect(row.querySelectorAll("button")).toHaveLength(0);
 	});
 });
 

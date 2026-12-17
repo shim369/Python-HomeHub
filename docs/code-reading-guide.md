@@ -109,6 +109,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | web/shared/js/art.js・web/shared/css/art.css | 家電のイラストと色。TV のカード・家電操作画面・スマホで、大きさを変えて使う | 3.3・3.5 |
 | web/shared/css/loading.css | 読み込み中の表示。JavaScript が動く前から出し、データが届いたら dom.js の hideLoading で隠す | 8.2 |
 | web/shared/js/looks.js | 家電・シーンのアイコンと短い説明、稼働中かどうかの判定。TV とスマホで同じものを使う | 3.3・3.5・8.2 |
+| web/shared/js/sender.js | 画面を先に変え、続けた操作を 0.5 秒まとめて送り、失敗したら戻す。TV とスマホで同じものを使う | 3.4・3.5・8.1 |
 | テスト:tests/web/api.test.js、store.test.js | | |
 
 ### ステップ8:TV 画面
@@ -133,7 +134,8 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | --- | --- | --- |
 | web/remote/index.html、css/remote.css、manifest.webmanifest | 縦長・ボタン 48px 以上。ホーム画面に追加できる | 3.5 |
 | web/remote/js/pair.js | SC-10。PIN の入力とトークンの保存 | 3.5・5.4・8.1 |
-| web/remote/js/devices.js | SC-09。部屋ごとの家電の電源と、シーン | 3.5 |
+| web/remote/js/devices.js | SC-09。部屋ごとの家電のカード(電源・カーテンの開け閉め)と、シーン | 3.5 |
+| web/remote/js/sheet.js | SC-09 の操作パネル。明るさ・温度・モード・開き具合 | 3.5 |
 | web/remote/js/ui.js、main.js | 画面下部のメッセージ・接続エラーの帯、全体の組み立て(401 で SC-10 へ) | 8.1 |
 | テスト:tests/web/remote.test.js | | |
 

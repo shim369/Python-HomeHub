@@ -1,7 +1,7 @@
 /**
  * スマホ画面の起動。index.html から読み込む。全体の組み立てはこのファイルだけで行う。
  *
- *   api.js(トークン付きの REST・SSE)── store.js(状態)── devices.js(SC-09 家電とシーン)
+ *   api.js(トークン付きの REST・SSE)── store.js(状態)── devices.js・sheet.js(SC-09 家電とシーン)
  *                                                    └─ pair.js(SC-10 ペアリング)
  *
  * トークンがないか、401(接続が解除された)のときだけ SC-10 を出す。接続できたら SC-09 に移る(3.2)。
@@ -35,7 +35,7 @@ var api = createApi({
 
 var message = createMessage(document);
 var banner = createBanner(document, api, { onRecovered: loadAll });
-createDevicesPanel(document, { api: api, store: store, message: message });
+var panel = createDevicesPanel(document, { api: api, store: store, message: message });
 var remote = document.getElementById("remote");
 
 var pairScreen = createPairScreen(document, {
@@ -101,6 +101,7 @@ function stop() {
 		events = null;
 	}
 	banner.hide();
+	panel.closeSheet();
 	remote.hidden = true;
 }
 
