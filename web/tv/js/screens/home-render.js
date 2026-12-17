@@ -3,15 +3,16 @@
  *
  * API の値(部屋・家電・シーン・天気・未読数)から、カードやタブの要素を作り、書き換える。
  * - 外から来た文字(家電名・部屋名・シーン名)は textContent で入れる。innerHTML は、
- *   shared/js/looks.js の決まった SVG アイコンにだけ使う(SEC-07)
+ *   shared/js/ の決まった絵(looks.js・art.js)にだけ使う(SEC-07)
  * - すでにある要素は作り直さず中身だけを書き換える。フォーカス中の要素が入れ替わらず、
  *   SSE で状態が変わってもフォーカスの位置が動かない(7.3)
  */
 
-import { isActive, SCENE_UI } from "../../../shared/js/looks.js";
+import { createArt } from "../../../shared/js/art.js";
+import { isActive, lastRingText, SCENE_UI, shortName, TEMP_MAX, TEMP_MIN, viewOf } from "../../../shared/js/looks.js";
 import { AIRCON_MODES, append, el, fmt1, hhmm, ICONS, icon } from "../ui.js";
 
-export { isActive };
+export { isActive, lastRingText };
 
 /** シーン列に出すシーンの数(3.3:3つ + 「すべて」) */
 export var SCENES_ON_HOME = 3;
@@ -46,18 +47,12 @@ function reconcile(container, items, keyOf, create, update) {
 	Object.keys(existing).forEach(function (key) {
 		container.removeChild(existing[key]);
 	});
-	keep.forEach(function (node) {
-		container.appendChild(node); // 並び順を API の順にそろえる(同じ要素は移動するだけ)
+	keep.forEach(function (node, i) {
+		// 並び順を API の順にそろえる。合っているものは動かさない(動かすと、フォーカスと絵の動きが途切れる)
+		if (container.children[i] !== node) {
+			container.insertBefore(node, container.children[i] || null);
+		}
 	});
-}
-
-/** 要素のクラスを付け直す。フォーカス(is-focused)は残す */
-function setClasses(node, classes) {
-	var focused = node.classList.contains("is-focused");
-	node.className = classes.join(" ");
-	if (focused) {
-		node.classList.add("is-focused");
-	}
 }
 
 // ---------------------------------------------------------------- 家電カード
@@ -85,75 +80,58 @@ export function statusOf(device) {
 	}
 }
 
-/** ドアホンの「最後の呼び出し」の文言 */
-export function lastRingText(lastRingAt) {
-	if (!lastRingAt) {
-		return "まだ鳴っていません";
+/** 目盛りの両端の数字と本数。照明・カーテンは 5% ごと、エアコンは 0.5℃ ごと(設定温度の刻み。3.4) */
+var SCALES = {
+	light: { min: 0, max: 100, ticks: 21, major: 5 },
+	aircon: { min: TEMP_MIN, max: TEMP_MAX, ticks: (TEMP_MAX - TEMP_MIN) * 2 + 1, major: 4 },
+	curtain: { min: 0, max: 100, ticks: 21, major: 5 },
+};
+
+/** 選んでいるカードにだけ出す目盛り(css) */
+function createScale(doc, type) {
+	var range = SCALES[type];
+	var ticks = el(doc, "span", "scale__ticks");
+	for (var i = 0; i < range.ticks; i++) {
+		ticks.appendChild(el(doc, "span", i % range.major === 0 ? "is-major" : null));
 	}
-	var d = new Date(lastRingAt);
-	return d.getMonth() + 1 + "月" + d.getDate() + "日 " + hhmm(d);
+	var scale = append(el(doc, "span", "scale"), [el(doc, "span", null, range.min), ticks, el(doc, "span", null, range.max)]);
+	scale.setAttribute("aria-hidden", "true");
+	return scale;
 }
 
-/** カードの名前と部屋名(と補足) */
-function title(doc, name, sub) {
-	return append(el(doc, "span", "card__title"), [el(doc, "span", "card__name", name), el(doc, "span", "card__room", sub)]);
-}
-
-/** 「明るさ 100%」のような、ラベルと大きな数値の行 */
-function metric(doc, label, value, unit) {
-	var valueEl = el(doc, "span", "metric__value num", value);
-	if (unit) {
-		valueEl.appendChild(el(doc, "span", "metric__unit", unit));
-	}
-	return append(el(doc, "span", "metric"), [el(doc, "span", "metric__label", label), valueEl]);
-}
-
-/** 細いバー。value は 0〜1 */
-function bar(doc, value) {
-	var fill = el(doc, "span", "bar__fill");
-	fill.style.setProperty("--value", String(Math.max(0, Math.min(1, value))));
-	return append(el(doc, "span", "bar"), [fill]);
-}
-
-/** 家電の種類ごとのカードの中身。読み上げ用の説明(aria-label の後半)も返す */
-function cardBody(doc, device, roomName) {
-	var s = device.state || {};
-	var body = el(doc, "span", "card__body");
-	switch (device.type) {
-		case "light":
-			append(body, [title(doc, device.name, roomName), metric(doc, "明るさ", s.brightness, "%"), bar(doc, s.brightness / 100)]);
-			return { body: body, label: "明るさ" + s.brightness + "%" };
-		case "aircon": {
-			var mode = AIRCON_MODES[s.mode] || s.mode;
-			var stack = append(el(doc, "span", "metric__stack"), [el(doc, "span", "metric__label", "設定温度")]);
-			var value = el(doc, "span", "metric__value num", fmt1(s.target_temp));
-			value.appendChild(el(doc, "span", "metric__unit", "°"));
-			stack.appendChild(value);
-			var room = append(el(doc, "span", "aside-chip"), [icon(doc, "thermo"), doc.createTextNode("室温 "), el(doc, "b", "num", fmt1(s.current_temp) + "°")]);
-			append(body, [title(doc, device.name, roomName + " · " + mode), append(el(doc, "span", "metric metric--end"), [stack, room])]);
-			return { body: body, label: mode + " 設定" + fmt1(s.target_temp) + "度 室温" + fmt1(s.current_temp) + "度" };
-		}
-		case "curtain":
-			append(body, [title(doc, device.name, roomName), metric(doc, "開き具合", s.position, "%"), bar(doc, s.position / 100)]);
-			return { body: body, label: "開き具合" + s.position + "%" };
-		case "doorbell": {
-			var last = lastRingText(s.last_ring_at);
-			var stackD = append(el(doc, "span", "metric__stack"), [el(doc, "span", "metric__label", "最後の呼び出し"), el(doc, "span", "doorbell-last", last)]);
-			append(body, [title(doc, device.name, roomName), stackD]);
-			return { body: body, label: "最後の呼び出し " + last };
-		}
-		default:
-			append(body, [title(doc, device.name, roomName)]);
-			return { body: body, label: "" };
-	}
-}
-
-/** 家電カードを作る(中身は updateCard で入れる) */
-function createCard(doc) {
+/** 家電カードを作る。絵が作り直されて動きが途切れないよう、枠は一度だけ作り、値は updateCard で入れる */
+function createCard(doc, type) {
 	var card = doc.createElement("button");
 	card.type = "button";
-	card.className = "card";
-	return card;
+	card.className = "card hue-" + type;
+	card.setAttribute("data-type", type);
+	return append(card, [
+		createArt(doc, type, "card__art"),
+		SCALES[type] ? createScale(doc, type) : null,
+		append(el(doc, "span", "card__body"), [
+			el(doc, "span", "card__room"),
+			el(doc, "span", "card__name"),
+			append(el(doc, "span", "card__value"), [el(doc, "span", "card__number"), el(doc, "span", "card__unit")]),
+			append(el(doc, "span", "card__note"), [el(doc, "span", "card__label"), el(doc, "span", "card__text")]),
+		]),
+	]);
+}
+
+/** 読み上げ用の説明(aria-label の後半) */
+function detailText(device) {
+	var s = device.state || {};
+	switch (device.type) {
+		case "light":
+			return "明るさ" + s.brightness + "%";
+		case "aircon":
+			return (AIRCON_MODES[s.mode] || s.mode) + " 設定" + fmt1(s.target_temp) + "度 室温" + fmt1(s.current_temp) + "度";
+		case "curtain":
+			return "開き具合" + s.position + "%";
+		case "doorbell":
+			return "最後の呼び出し " + lastRingText(s.last_ring_at);
+		default:
+			return "";
+	}
 }
 
 /**
@@ -163,27 +141,33 @@ function createCard(doc) {
  * @param {string} roomName 部屋の名前
  */
 export function updateCard(card, device, roomName) {
-	var doc = card.ownerDocument;
 	var st = statusOf(device);
-	var classes = ["card", "card--" + st.mode];
-	if (st.offline) {
-		classes.push("is-offline"); // オフラインはグレー表示(8.1)
+	var view = viewOf(device);
+	function text(selector, value) {
+		card.querySelector(selector).textContent = value;
 	}
-	setClasses(card, classes);
 
-	var badges = el(doc, "span", "card__badges");
-	var pill = el(doc, "span", "pill");
-	pill.appendChild(doc.createTextNode(st.label));
-	badges.appendChild(pill);
+	card.classList.toggle("is-on", st.mode === "power");
+	card.classList.toggle("is-offline", st.offline); // オフラインはグレー表示(8.1)
+	card.classList.toggle("is-heat", device.type === "aircon" && device.state.mode === "heat");
+	card.style.setProperty("--level", String(Math.max(0, Math.min(1, view.level))));
 
-	var tile = el(doc, "span", "tile");
-	tile.appendChild(icon(doc, device.type));
-	var content = cardBody(doc, device, roomName);
+	text(".card__room", roomName);
+	text(".card__name", shortName(device, roomName));
+	text(".card__number", view.value);
+	text(".card__unit", view.unit);
+	text(".card__label", view.label);
+	text(".card__text", view.note);
+	card.querySelector(".card__unit").classList.toggle("is-percent", view.unit === "%");
+	var value = card.querySelector(".card__value");
+	value.classList.toggle("is-number", view.unit !== "");
+	value.classList.toggle("is-long", view.unit === "" && view.value.length > 3);
 
-	while (card.firstChild) {
-		card.removeChild(card.firstChild);
-	}
-	append(card, [append(el(doc, "span", "card__head"), [tile, badges]), content.body]);
+	var ticks = card.querySelectorAll(".scale__ticks span");
+	var now = Math.round(view.level * (ticks.length - 1));
+	Array.prototype.forEach.call(ticks, function (tick, i) {
+		tick.classList.toggle("is-current", i === now);
+	});
 
 	card.setAttribute("data-id", device.id);
 	card.setAttribute("data-room", device.room_id);
@@ -191,7 +175,35 @@ export function updateCard(card, device, roomName) {
 		"data-hint",
 		device.type === "doorbell" ? device.name + "の履歴を見る" : device.name + "を操作する",
 	);
-	card.setAttribute("aria-label", [device.name, st.label, content.label].filter(Boolean).join(" "));
+	card.setAttribute("aria-label", [device.name, st.label, detailText(device)].filter(Boolean).join(" "));
+}
+
+function allCards(doc) {
+	return Array.prototype.slice.call(doc.querySelectorAll("#device-cards .card"));
+}
+
+/**
+ * 選んでいるカードを決める。横に広げて目盛りを出し、画面全体の色もその家電に合わせる(3.3)。
+ * フォーカスがシーンや部屋タブに移っても、最後に選んだカードは広げたままにする。
+ */
+export function selectCard(doc, card) {
+	allCards(doc).forEach(function (c) {
+		c.classList.toggle("is-selected", c === card);
+	});
+	doc.body.setAttribute("data-ambient", card.getAttribute("data-type"));
+}
+
+/** 選んでいるカードが隠れた・なくなったときは、表示中の先頭のカードを選ぶ */
+function keepSelection(doc) {
+	var visible = allCards(doc).filter(function (c) {
+		return !c.hidden;
+	});
+	var selected = visible.some(function (c) {
+		return c.classList.contains("is-selected");
+	});
+	if (!selected && visible.length) {
+		selectCard(doc, visible[0]);
+	}
 }
 
 /**
@@ -203,6 +215,7 @@ export function applyRoomFilter(doc, room) {
 	Array.prototype.forEach.call(doc.querySelectorAll("#device-cards .card"), function (card) {
 		card.hidden = !(room === "all" || card.getAttribute("data-room") === room);
 	});
+	keepSelection(doc);
 }
 
 /** 選択中の部屋 ID(部屋タブの aria-selected から) */
@@ -233,8 +246,8 @@ export function renderCards(doc, devices, rooms) {
 		function (d) {
 			return d.id;
 		},
-		function () {
-			return createCard(doc);
+		function (d) {
+			return createCard(doc, d.type);
 		},
 		function (card, d) {
 			updateCard(card, d, names[d.room_id] || "");
@@ -346,6 +359,8 @@ export function renderWeather(doc, weather) {
 		doc.getElementById("w-temp").textContent = "—";
 		doc.getElementById("w-cond").textContent = "天気を取得できません";
 		sub.hidden = true;
+		doc.getElementById("w-when").hidden = true;
+		doc.body.removeAttribute("data-weather");
 		panel.setAttribute("aria-label", "天気を取得できません");
 		return;
 	}
@@ -357,6 +372,8 @@ export function renderWeather(doc, weather) {
 	var updated = hhmm(new Date(weather.updated_at));
 	doc.getElementById("w-updated").textContent = updated;
 	sub.hidden = false;
+	doc.getElementById("w-when").hidden = false;
+	doc.body.setAttribute("data-weather", weather.icon); // 窓の絵の雨(art.css)
 	panel.setAttribute(
 		"aria-label",
 		"天気 " + weather.condition + " " + Math.round(weather.temperature) + "度 最高" +

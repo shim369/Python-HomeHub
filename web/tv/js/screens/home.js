@@ -17,6 +17,7 @@ import {
 	renderTabs,
 	renderUnread,
 	renderWeather,
+	selectCard,
 	updateCard,
 } from "./home-render.js";
 
@@ -75,13 +76,9 @@ export function createHomeScreen(doc, options) {
 			tabs: {
 				items: tabs,
 				columns: "row",
-				edges: { right: "actions", down: "cards" },
-				entry: function (fromGroup, items) {
-					// 通知・設定ボタンから← で入るときは右端の部屋(docs/questions.md Q-UI-01)
-					if (fromGroup === "actions") {
-						return items.length - 1;
-					}
-					// 家電カードから↑で入るときは選択中の部屋(4.3)
+				edges: { up: "actions", down: "cards" },
+				entry: function (_fromGroup, items) {
+					// 初めて入るときは選択中の部屋(4.3)
 					var selected = items.filter(function (t) {
 						return t.getAttribute("aria-selected") === "true";
 					})[0];
@@ -91,10 +88,10 @@ export function createHomeScreen(doc, options) {
 			},
 			actions: {
 				items: function () {
-					return all(".topbar__actions .icon-btn");
+					return all(".header__actions .icon-btn");
 				},
 				columns: "row",
-				edges: { left: "tabs", down: "cards" },
+				edges: { down: "tabs" },
 				// 通知ボタンは通知画面(SC-04)、設定ボタンは設定画面(SC-05)
 				onEnter: function (el) {
 					call(el.id === "notif-button" ? "onNotifications" : "onSettings");
@@ -102,10 +99,13 @@ export function createHomeScreen(doc, options) {
 			},
 			cards: {
 				items: cards,
-				columns: 2, // 2列×2行(3.3)
-				edges: { up: "tabs", left: "scenes" },
-				entry: function () {
-					return 0; // 1行目の左端(1列目の一番上)
+				columns: "row",
+				edges: { up: "tabs", down: "scenes" },
+				entry: function (_fromGroup, items) {
+					// 広げてあるカード(部屋を切り替えた直後は先頭)
+					return Math.max(0, items.findIndex(function (c) {
+						return c.classList.contains("is-selected");
+					}));
 				},
 				// 家電操作画面(SC-02)を開く
 				onEnter: function (el) {
@@ -116,12 +116,8 @@ export function createHomeScreen(doc, options) {
 				items: function () {
 					return all("#scenes .scene");
 				},
-				columns: 2,
-				edges: { right: "cards" },
-				entry: function (fromGroup) {
-					// 家電カードから← で入るときは右の列の上(外出)(4.3)
-					return fromGroup === "cards" ? 1 : 0;
-				},
+				columns: "row",
+				edges: { up: "cards" },
 				// シーンは確認ダイアログ(SC-06)を出して実行。「すべて」はシーン画面(SC-03)
 				onEnter: function (el) {
 					call("onScene", el.getAttribute("data-scene") || null);
@@ -141,6 +137,9 @@ export function createHomeScreen(doc, options) {
 		now: opts.now,
 		onFocus: function (el) {
 			showHint(el);
+			if (el.classList.contains("card")) {
+				selectCard(doc, el);
+			}
 			if (opts.onFocus) {
 				opts.onFocus(el);
 			}

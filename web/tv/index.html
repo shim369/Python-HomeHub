@@ -3,6 +3,7 @@
 <head>
 	<meta charset="UTF-8">
 	<title>Python-HomeHub</title>
+	<link rel="stylesheet" href="../shared/css/art.css">
 	<link rel="stylesheet" href="css/main.css">
 	<link rel="stylesheet" href="../shared/css/loading.css">
 </head>
@@ -15,69 +16,57 @@
 	</div>
 
 	<!--
-		ホーム画面 SC-01(設計書 3.3 版1.9・4.4/4.5 版1.10)。
+		ホーム画面 SC-01(設計書 3.3・4.4・4.5)。
 		部屋タブ・家電カード・シーン・天気・未読数・時計は、js/screens/home-render.js が API の値から描く。
-		フォーカスは focus.js が is-focused を付けて動かす(初期フォーカスは家電カードの左上、4.3)。
+		フォーカスは focus.js が is-focused を付けて動かす(初期フォーカスは家電カードの左端、4.3)。
 	-->
 	<div class="stage">
 
 		<main class="main">
 
-			<!-- ===== 左の列:時計・天気・シーン ===== -->
-			<section class="rail" aria-label="概要">
-				<div class="hero">
-					<p class="clock num" id="clock" aria-label="現在時刻">--:--</p>
-					<p class="date" id="date"></p>
+			<!-- ===== 上端:時計・天気・通知・設定 ===== -->
+			<header class="header">
+				<p class="clock num" id="clock" aria-label="現在時刻">--:--</p>
+				<div>
 					<p class="greeting" id="greeting"></p>
-					<p class="summary">
-						<span class="dot dot--accent" aria-hidden="true"></span>
-						<span><span id="total">0</span>台中 <strong class="num" id="active">0</strong>台が稼働中</span>
-					</p>
+					<p class="date" id="date"></p>
 				</div>
 
 				<!-- 天気パネル:表示のみ(フォーカスは当たらない) -->
 				<div class="weather" id="weather" aria-label="天気">
 					<span id="w-icon"></span>
-					<div class="weather__body">
-						<div class="weather__main">
-							<span class="weather__temp num" id="w-temp">--°</span>
-							<span class="weather__cond" id="w-cond"></span>
-						</div>
-						<div class="weather__sub" id="w-sub">
-							<span>最高 <b class="num" id="w-max">--°</b></span>
-							<span>最低 <b class="num" id="w-min">--°</b></span>
-							<span class="muted"><span class="num" id="w-updated">--:--</span> 更新</span>
-						</div>
+					<span class="weather__temp num" id="w-temp">--°</span>
+					<div>
+						<p class="weather__summary">
+							<span id="w-cond"></span>
+							<span class="weather__sub" id="w-sub"><span>最高 <b class="num" id="w-max">--°</b></span><span>最低 <b class="num" id="w-min">--°</b></span></span>
+						</p>
+						<p class="weather__updated" id="w-when"><span class="num" id="w-updated">--:--</span> 更新</p>
 					</div>
 				</div>
 
-				<!-- シーン(2列×2行):決定で確認ダイアログ(SC-06)を出してから実行する。「すべて」はシーン画面 SC-03 へ -->
-				<nav class="scenes" aria-label="シーン">
-					<h2 class="label">シーン</h2>
-					<div class="scenes__grid" id="scenes"></div>
-				</nav>
-			</section>
+				<div class="header__actions">
+					<button class="icon-btn" id="notif-button" type="button" data-hint="通知を開く" aria-label="通知">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+						<span class="badge num" id="notif-count" aria-hidden="true" hidden>0</span>
+					</button>
+					<button class="icon-btn" type="button" data-hint="設定を開く" aria-label="設定">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
+					</button>
+				</div>
+			</header>
 
-			<!-- ===== 右側:部屋タブ・通知・設定・家電カード ===== -->
-			<section class="content" aria-label="家電">
-				<header class="topbar">
-					<!-- 部屋タブ:決定で、下の家電カードをその部屋の家電に切り替える -->
-					<nav class="tabs" id="room-tabs" role="tablist" aria-label="部屋"></nav>
-					<!-- 通知・設定ボタン -->
-					<div class="topbar__actions">
-						<button class="icon-btn" id="notif-button" type="button" data-hint="通知を開く" aria-label="通知">
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-							<span class="badge num" id="notif-count" aria-hidden="true" hidden>0</span>
-						</button>
-						<button class="icon-btn" type="button" data-hint="設定を開く" aria-label="設定">
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>
-						</button>
-					</div>
-				</header>
+			<!-- ===== 部屋タブ(決定で、下の家電カードをその部屋の家電に切り替える)と、稼働中の台数 ===== -->
+			<div class="toolbar">
+				<nav class="tabs" id="room-tabs" role="tablist" aria-label="部屋"></nav>
+				<p class="summary"><span id="total">0</span>台中 <span id="active">0</span>台が稼働中</p>
+			</div>
 
-				<!-- 家電カード:2列×2行。部屋タブの切り替えで、この中のカードを出し分ける -->
-				<div class="grid" id="device-cards" role="tabpanel"></div>
-			</section>
+			<!-- ===== 家電カード:横一列。選んでいるカードだけを横に広げる ===== -->
+			<div class="cards" id="device-cards" role="tabpanel"></div>
+
+			<!-- ===== シーン:決定で確認ダイアログ(SC-06)を出してから実行する。「すべて」はシーン画面 SC-03 へ ===== -->
+			<nav class="scenes" id="scenes" aria-label="シーン"></nav>
 		</main>
 
 		<!-- ===== SC-02〜05:ホームの上に開く画面(router.js が開け閉めする) ===== -->
@@ -90,26 +79,21 @@
 		<footer class="hintbar">
 			<div class="hintbar__keys">
 				<span class="hint">
-					<span class="key key--arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></span>
-					<span class="key key--arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></span>
+					<span class="key" aria-hidden="true"><svg class="key__arrows" viewBox="0 0 24 24"><path d="M12 1l4 5H8zM12 23l4-5H8zM1 12l5-4v8zM23 12l-5-4v8z"/></svg></span>
 					移動
 				</span>
 				<span class="hint">
-					<span class="key key--ok num">OK</span>
+					<span class="key key--ok">OK</span>
 					<span class="hint__action">—</span>
 				</span>
 				<span class="hint" id="hint-back" hidden>
-					<span class="key key--text">戻る</span>
+					<span class="key">戻る</span>
 					ひとつ前へ
-				</span>
-				<span class="hint">
-					<span class="color-dot color-dot--red" aria-hidden="true"></span>おやすみ
-					<span class="color-dot color-dot--blue" aria-hidden="true"></span>外出
 				</span>
 			</div>
 			<div class="hintbar__status">
 				<span class="dot dot--net" id="conn-dot" aria-hidden="true"></span>
-				<span class="num brand">Python-HomeHub</span>
+				<span>Python-HomeHub</span>
 				<span id="conn-text">· サーバに接続しています</span>
 			</div>
 		</footer>

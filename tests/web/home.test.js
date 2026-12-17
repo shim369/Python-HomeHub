@@ -3,12 +3,11 @@ import { FOCUS_CLASS } from "../../web/tv/js/focus.js";
 import { createHomeScreen } from "../../web/tv/js/screens/home.js";
 import { focusedName, press, renderHomeFixture, startHome, visibleCards } from "./helpers.js";
 
-// 「すべて」のときの家電カードの並び(2列×2行):
-//   照明      エアコン
-//   カーテン  ドアホン
-const LIGHT = "リビングの照明";
-const AIRCON = "リビングのエアコン";
-const CURTAIN = "寝室のカーテン";
+// 「すべて」のときの家電カードの並びは横一列:照明 エアコン カーテン ドアホン
+// 上から 通知・設定 → 部屋タブ → 家電カード → シーン の順に並ぶ
+const LIGHT = "照明";
+const AIRCON = "エアコン";
+const CURTAIN = "カーテン";
 const DOORBELL = "ドアホン";
 
 let home;
@@ -26,7 +25,7 @@ function goToCard(name) {
 }
 
 describe("初期状態(4.2の1・4.3)", () => {
-	it("家電カードの左上に、1つだけフォーカスが当たる", () => {
+	it("家電カードの左端に、1つだけフォーカスが当たる", () => {
 		expect(focusedName(home)).toBe(LIGHT);
 		expect(document.querySelectorAll("." + FOCUS_CLASS)).toHaveLength(1);
 	});
@@ -36,62 +35,55 @@ describe("初期状態(4.2の1・4.3)", () => {
 	});
 });
 
-describe("4.3 家電カード", () => {
-	it("→・↓ で家電カードの中を動く", () => {
+describe("4.3 家電カード(横一列)", () => {
+	const selected = () => Array.from(document.querySelectorAll("#device-cards .is-selected")).map((c) => c.querySelector(".card__name").textContent);
+
+	it("←→ で動き、両端では動かない", () => {
+		press(home, "left");
+		expect(focusedName(home)).toBe(LIGHT);
 		press(home, "right");
 		expect(focusedName(home)).toBe(AIRCON);
-		press(home, "down");
+		press(home, "right", "right", "right");
 		expect(focusedName(home)).toBe(DOORBELL);
-		press(home, "left");
-		expect(focusedName(home)).toBe(CURTAIN);
-		press(home, "up");
-		expect(focusedName(home)).toBe(LIGHT);
 	});
 
-	it("同じ列の下にカードがなければ、左側の一番近いカードに移る(リビングに絞った3枚のとき)", () => {
-		press(home, "up", "right", "enter", "down", "right");
-		expect(focusedName(home)).toBe(AIRCON);
-		press(home, "down");
-		expect(focusedName(home)).toBe(DOORBELL);
-		press(home, "up");
-		expect(focusedName(home)).toBe(LIGHT);
+	it("選んだカードだけを広げ、画面の色をその家電に合わせる", () => {
+		expect(selected()).toEqual([LIGHT]);
+		expect(document.body.getAttribute("data-ambient")).toBe("light");
+		press(home, "right");
+		expect(selected()).toEqual([AIRCON]);
+		expect(document.body.getAttribute("data-ambient")).toBe("aircon");
+		press(home, "down"); // シーンに移っても広げたまま
+		expect(selected()).toEqual([AIRCON]);
 	});
 
-	it("1行目の↑は部屋タブ(選択中の部屋)", () => {
+	it("↑は部屋タブ(選択中の部屋)、↓はシーンの左端", () => {
 		press(home, "up");
 		expect(focusedName(home)).toBe("すべて");
+		press(home, "down", "down");
+		expect(focusedName(home)).toBe("おやすみ");
 	});
 
-	it("1列目の←はシーンの右の列の上(外出)", () => {
-		press(home, "left");
-		expect(focusedName(home)).toBe("外出");
-	});
-
-	it("最終行の↓と、2列目の→は動かない", () => {
-		goToCard(DOORBELL);
-		press(home, "down", "right");
-		expect(focusedName(home)).toBe(DOORBELL);
-		goToCard(AIRCON);
-		press(home, "right");
-		expect(focusedName(home)).toBe(AIRCON);
-		goToCard(CURTAIN);
-		press(home, "down");
-		expect(focusedName(home)).toBe(CURTAIN);
+	it("部屋を切り替えて選んでいたカードが隠れたら、見えている先頭のカードを広げる", () => {
+		press(home, "up", "right", "right", "enter");
+		expect(selected()).toEqual([CURTAIN]);
 	});
 });
 
 describe("4.3 部屋タブ", () => {
 	beforeEach(() => press(home, "up"));
 
-	it("↑は動かない。←は左端で動かない。→でグループ内を動く", () => {
-		press(home, "up", "left");
+	it("←→ でグループ内を動き、両端では動かない", () => {
+		press(home, "left");
 		expect(focusedName(home)).toBe("すべて");
 		press(home, "right");
 		expect(focusedName(home)).toBe("リビング");
+		press(home, "right", "right");
+		expect(focusedName(home)).toBe("寝室");
 	});
 
-	it("右端の→は通知ボタン", () => {
-		press(home, "right", "right", "right");
+	it("↑は通知ボタン", () => {
+		press(home, "up");
 		expect(focusedName(home)).toBe("通知");
 	});
 
@@ -132,68 +124,41 @@ describe("4.3 部屋タブ", () => {
 });
 
 describe("4.3 通知・設定ボタン", () => {
-	beforeEach(() => press(home, "up", "right", "right", "right"));
+	beforeEach(() => press(home, "up", "up"));
 
-	it("右端でない→はグループ内、右端の→と↑は動かない", () => {
+	it("←→ でグループ内を動き、端と↑では動かない", () => {
+		press(home, "left", "up");
 		expect(focusedName(home)).toBe("通知");
-		press(home, "right");
-		expect(focusedName(home)).toBe("設定");
-		press(home, "right", "up");
+		press(home, "right", "right", "up");
 		expect(focusedName(home)).toBe("設定");
 	});
 
-	it("↓は家電カード", () => {
+	it("↓は部屋タブ(最後に選んでいた部屋)", () => {
 		press(home, "down");
-		expect(focusedName(home)).toBe(LIGHT);
-	});
-
-	it("←は左端なら部屋タブ。初めては右端の寝室(Q-UI-01)、入ったことがあればその部屋タブ", () => {
-		home = startHome();
-		home.focusElement(document.querySelector(".icon-btn"));
-		press(home, "left");
-		expect(focusedName(home)).toBe("寝室");
-		home.focusElement(document.querySelectorAll(".tab")[1]);
-		home.focusElement(document.querySelector(".icon-btn"));
-		press(home, "left");
+		expect(focusedName(home)).toBe("すべて");
+		press(home, "right", "up", "down");
 		expect(focusedName(home)).toBe("リビング");
 	});
 });
 
-describe("4.3 シーン(2列×2行)", () => {
-	beforeEach(() => press(home, "left"));
+describe("4.3 シーン(横一列)", () => {
+	beforeEach(() => press(home, "down"));
 
-	it("2×2の中を動き、外側の端では動かない", () => {
-		expect(focusedName(home)).toBe("外出");
-		press(home, "up");
-		expect(focusedName(home)).toBe("外出");
-		press(home, "down");
-		expect(focusedName(home)).toBe("すべて");
-		press(home, "down");
-		expect(focusedName(home)).toBe("すべて");
-		press(home, "left");
-		expect(focusedName(home)).toBe("映画モード");
+	it("←→ で動き、両端と↓では動かない", () => {
 		press(home, "left", "down");
-		expect(focusedName(home)).toBe("映画モード");
-		press(home, "up");
 		expect(focusedName(home)).toBe("おやすみ");
-		press(home, "up", "left");
-		expect(focusedName(home)).toBe("おやすみ");
-	});
-
-	it("右の列の→は家電カード(最後に選んでいたカード)", () => {
 		press(home, "right");
-		expect(focusedName(home)).toBe(LIGHT);
-		goToCard(AIRCON);
-		press(home, "left", "right");
-		expect(focusedName(home)).toBe(AIRCON);
+		expect(focusedName(home)).toBe("外出");
+		press(home, "right", "right", "right");
+		expect(focusedName(home)).toBe("すべて");
 	});
 
-	it("シーンから初めて家電カードへ入るときは、1列目の一番上", () => {
-		home = startHome();
-		press(home, "left", "left"); // 外出 → 左の列(おやすみ)
-		expect(focusedName(home)).toBe("おやすみ");
-		press(home, "right", "right"); // 外出 → 家電カード
+	it("↑は、最後に選んでいた家電カード", () => {
+		press(home, "up");
 		expect(focusedName(home)).toBe(LIGHT);
+		goToCard(CURTAIN);
+		press(home, "down", "up");
+		expect(focusedName(home)).toBe(CURTAIN);
 	});
 });
 
@@ -206,7 +171,7 @@ describe("戻る・カラーボタン(ホーム)", () => {
 
 describe("その他", () => {
 	it("フォーカスが移ると操作ガイドも変わる", () => {
-		press(home, "left");
+		press(home, "down", "right");
 		expect(document.querySelector(".hint__action").textContent).toBe("「外出」を実行する");
 	});
 

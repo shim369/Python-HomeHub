@@ -43,6 +43,9 @@ export function icon(doc, name, className) {
 	return wrap.firstChild;
 }
 
+/** エアコンのモード(7.1)の表示名 */
+export var AIRCON_MODES = { cool: "冷房", heat: "暖房", dry: "除湿", auto: "自動" };
+
 /**
  * シーンごとの見た目(アイコン・短い説明・リモコンのカラーボタン)。API にはない画面の文言なので、
  * シーン ID(初期データ、Issue #7)ごとにここで決める。知らないシーンは play アイコンで説明なし
@@ -70,5 +73,63 @@ export function isActive(device) {
 			return s.position > 0;
 		default:
 			return false;
+	}
+}
+
+/** 「リビングの照明」のように部屋名が付いている家電は、部屋名を別に出すので「照明」だけにする */
+export function shortName(device, roomName) {
+	var prefix = roomName + "の";
+	return roomName && device.name.indexOf(prefix) === 0 && device.name.length > prefix.length ? device.name.slice(prefix.length) : device.name;
+}
+
+/** ドアホンの「最後の呼び出し」の文言 */
+export function lastRingText(lastRingAt) {
+	if (!lastRingAt) {
+		return "まだ鳴っていません";
+	}
+	var d = new Date(lastRingAt);
+	var minutes = d.getMinutes();
+	return d.getMonth() + 1 + "月" + d.getDate() + "日 " + (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (minutes < 10 ? "0" : "") + minutes;
+}
+
+/** エアコンの設定温度の範囲(5.2)。目盛りに使う */
+export var TEMP_MIN = 16;
+export var TEMP_MAX = 30;
+
+/**
+ * カードに出す内容(3.3・3.5)。
+ * @returns {{value: string, unit: string, note: string, label: string, level: number}}
+ *   value は大きく出す値(unit があれば数値)、note は下の説明、label は note の前に付ける見出し(広いときだけ出す)、
+ *   level は目盛りと絵に使う割合(0〜1)
+ */
+export function viewOf(device) {
+	var s = device.state || {};
+	if (!device.online) {
+		return { value: "オフライン", unit: "", note: "接続できません", label: "", level: 0 };
+	}
+	switch (device.type) {
+		case "light":
+			return s.power
+				? { value: String(s.brightness), unit: "%", note: "明るさ", label: "", level: s.brightness / 100 }
+				: { value: "オフ", unit: "", note: "明るさ " + s.brightness + "%", label: "", level: s.brightness / 100 };
+		case "aircon": {
+			var room = "室温 " + Number(s.current_temp).toFixed(1) + "°";
+			return {
+				value: s.power ? Number(s.target_temp).toFixed(1) : "オフ",
+				unit: s.power ? "°" : "",
+				note: s.power ? (AIRCON_MODES[s.mode] || s.mode) + "  " + room : room,
+				label: "",
+				level: (s.target_temp - TEMP_MIN) / (TEMP_MAX - TEMP_MIN),
+			};
+		}
+		case "curtain": {
+			var open = s.position > 0;
+			var note = s.moving ? "動作中" : open ? "開き具合" : "閉まっています";
+			return { value: open ? String(s.position) : "閉", unit: open ? "%" : "", note: note, label: "", level: s.position / 100 };
+		}
+		case "doorbell":
+			return { value: "待機中", unit: "", note: lastRingText(s.last_ring_at), label: s.last_ring_at ? "最後の呼び出し " : "", level: 0 };
+		default:
+			return { value: "—", unit: "", note: "", label: "", level: 0 };
 	}
 }

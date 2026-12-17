@@ -3,43 +3,14 @@
  *
  * 部屋ごとに家電を並べ、電源の ON/OFF だけを操作できる(電源のある照明・エアコン)。細かい操作は TV で行う。
  * 下にシーンのボタンを並べる(API-06)。上に稼働中の台数を出す。
- * 家電の状態が変わったときは、その家電の行だけを書き換える。要素を作り直さないので、押している途中の
- * ボタンが消えず、スイッチの動きも途切れない。
+ * 家電の状態が変わったときは、その家電のカードだけを書き換える。要素を作り直さないので、押している途中の
+ * ボタンが消えず、スイッチと絵の動きも途切れない。
  * 操作は画面を先に変え(楽観的更新)、失敗したら元に戻して画面下部に理由を出す(8.1)。
  */
 
-import { icon, isActive, SCENE_UI } from "../../shared/js/looks.js";
+import { createArt } from "../../shared/js/art.js";
+import { icon, isActive, SCENE_UI, shortName, viewOf } from "../../shared/js/looks.js";
 import { append, button, clear, el, feedback } from "./ui.js";
-
-/** 家電の状態を短い文字にする */
-export function statusText(device) {
-	var s = device.state || {};
-	if (!device.online) {
-		return "接続できません";
-	}
-	switch (device.type) {
-		case "light":
-			return s.power ? "ON · 明るさ " + s.brightness + "%" : "OFF";
-		case "aircon":
-			return s.power ? "ON · " + Number(s.target_temp).toFixed(1) + "℃" : "OFF · 室温 " + Number(s.current_temp).toFixed(1) + "℃";
-		case "curtain":
-			return s.moving ? "動作中" : "開き具合 " + s.position + "%";
-		default:
-			return "待機中";
-	}
-}
-
-/** 細いバーで表す割合(0〜1)。点いている照明の明るさと、カーテンの開き具合。バーを出さないときは null */
-export function levelOf(device) {
-	var s = device.state || {};
-	if (!device.online) {
-		return null;
-	}
-	if (device.type === "light") {
-		return s.power ? s.brightness / 100 : null;
-	}
-	return device.type === "curtain" ? s.position / 100 : null;
-}
 
 /**
  * 家電とシーンの一覧を作る。
@@ -85,14 +56,15 @@ export function createDevicesPanel(doc, deps) {
 		);
 	}
 
-	/** 家電1つの行を作る。中身は rows[id] で書き換える */
-	function deviceRow(d) {
-		var status = el(doc, "span", "device__status");
-		var fill = el(doc, "span", "level__fill");
-		var level = append(el(doc, "span", "level"), [fill]);
-		var row = append(el(doc, "li", "device"), [
-			append(el(doc, "span", "device__icon"), [icon(doc, d.type)]),
-			append(el(doc, "div", "device__body"), [el(doc, "span", "device__name", d.name), status, level]),
+	/** 家電1つのカードを作る。中身は rows[id] で書き換える */
+	function deviceRow(d, roomName) {
+		var number = el(doc, "span", "device__number");
+		var unit = el(doc, "span", "device__unit");
+		var value = append(el(doc, "span", "device__value"), [number, unit]);
+		var note = el(doc, "span", "device__note");
+		var row = append(el(doc, "li", "device hue-" + d.type), [
+			createArt(doc, d.type, "device__art"),
+			append(el(doc, "div", "device__body"), [el(doc, "span", "device__name", shortName(d, roomName)), value, note]),
 		]);
 		var power = null;
 		if (d.state && "power" in d.state) {
@@ -105,14 +77,15 @@ export function createDevicesPanel(doc, deps) {
 		}
 
 		rows[d.id] = function () {
-			var ratio = levelOf(d);
+			var view = viewOf(d);
 			row.classList.toggle("is-offline", !d.online);
-			row.classList.toggle("is-active", isActive(d));
-			status.textContent = statusText(d);
-			level.hidden = ratio === null;
-			if (ratio !== null) {
-				fill.style.setProperty("--value", String(ratio));
-			}
+			row.classList.toggle("is-on", isActive(d));
+			row.classList.toggle("is-heat", d.type === "aircon" && d.state.mode === "heat");
+			row.style.setProperty("--level", String(view.level));
+			number.textContent = view.value;
+			unit.textContent = view.unit;
+			value.classList.toggle("is-number", view.unit !== "");
+			note.textContent = view.label + view.note;
 			if (power) {
 				power.setAttribute("aria-pressed", String(Boolean(d.state.power)));
 				power.disabled = !d.online;
@@ -154,7 +127,9 @@ export function createDevicesPanel(doc, deps) {
 				return;
 			}
 			root.appendChild(
-				append(el(doc, "section", "panel"), [el(doc, "h2", "panel__title", room.name), append(el(doc, "ul", "devices"), list.map(deviceRow))]),
+				append(el(doc, "section", "panel"), [el(doc, "h2", "panel__title", room.name), append(el(doc, "ul", "devices"), list.map(function (d) {
+					return deviceRow(d, room.name);
+				}))]),
 			);
 		});
 		if (state.scenes.length) {

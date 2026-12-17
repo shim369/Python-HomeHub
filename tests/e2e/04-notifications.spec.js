@@ -27,7 +27,7 @@ test("IT-NTF-002 割り込み通知は10秒で自動で閉じる", async ({ page
 test("IT-NTF-003 未読数が増え、通知画面で既読にすると減る", async ({ page, request }) => {
 	await request.post("/api/v1/dev/doorbell/ring");
 	await expect(page.locator("#notif-count")).toHaveText("1");
-	await press(page, "Escape", "ArrowUp", "ArrowRight", "ArrowRight", "ArrowRight", "Enter");
+	await press(page, "Escape", "ArrowUp", "ArrowUp", "Enter");
 	await expect(page.locator("#screen-notifications")).toBeVisible();
 	await expect(page.locator("#screen-notifications .list-item.is-unread")).toHaveCount(1);
 	await expect(page.locator("#screen-notifications .list-item.is-focused")).toHaveClass(/is-unread/);

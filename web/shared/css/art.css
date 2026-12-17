@@ -1,0 +1,334 @@
+/* =========================================================
+   Python-HomeHub — 家電のイラストと色(設計書 3.3・3.5)。TV 画面とスマホ画面で共通。絵は shared/js/art.js
+   - 大きさは --u(TV のカードで 1px)に掛けて決める。小さく置くときは --u を小さくする
+   - .hue-○○ は家電の色(--hue:稼働中、--off:停止中)。is-on で稼働中の絵に変わる
+   - --level(0〜1)は明るさ・開き具合
+   ========================================================= */
+@font-face {
+	font-family: "Saira Extra Condensed";
+	font-weight: 300;
+	font-display: swap;
+	src: url("../fonts/SairaExtraCondensed-300.woff2") format("woff2");
+}
+
+@font-face {
+	font-family: "Saira Extra Condensed";
+	font-weight: 400;
+	font-display: swap;
+	src: url("../fonts/SairaExtraCondensed-400.woff2") format("woff2");
+}
+
+@font-face {
+	font-family: "Saira Extra Condensed";
+	font-weight: 500;
+	font-display: swap;
+	src: url("../fonts/SairaExtraCondensed-500.woff2") format("woff2");
+}
+
+.hue-light {
+	--hue: #f4b95c;
+	--off: #2b2a22;
+}
+
+.hue-aircon {
+	--hue: #a9dce6;
+	--off: #1a2f37;
+}
+
+/* 暖房のときは暖かい色にする */
+.hue-aircon.is-heat {
+	--hue: #f5c6a0;
+}
+
+.hue-curtain {
+	--hue: #f0b6a4;
+	--off: #35231f;
+}
+
+.hue-doorbell {
+	--hue: #c4dda8;
+	--off: #222f2a;
+}
+
+.art {
+	--u: 1px;
+	display: block;
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+}
+
+.is-offline .art {
+	opacity: 0.4;
+}
+
+/* 窓の外の雨は、天気が雨のときだけ降らせる(home-render.js が body に付ける) */
+.window__rain {
+	display: none;
+}
+
+[data-weather="rainy"] .window__rain {
+	display: inline;
+}
+
+/* 照明 */
+.lamp {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: calc(var(--u) * 520);
+	height: calc(var(--u) * 560);
+	margin-left: calc(var(--u) * -260);
+	--ink: #6b6655;
+}
+
+.lamp__beam {
+	fill: #ffe2a3;
+	opacity: 0;
+	transition: opacity .3s;
+}
+
+.lamp__cord {
+	stroke: var(--ink);
+	stroke-width: 3;
+}
+
+.lamp__cap {
+	fill: var(--ink);
+}
+
+.lamp__bulb {
+	fill: #8b8570;
+}
+
+.lamp__shade {
+	fill: #5e594a;
+}
+
+.lamp__shine {
+	fill: none;
+	stroke: #827c69;
+	stroke-width: 5;
+	stroke-linecap: round;
+}
+
+.is-on .lamp {
+	--ink: #4a3208;
+}
+
+.is-on .lamp__beam {
+	opacity: calc(.3 + var(--level, 1) * .7);
+}
+
+.is-on .lamp__bulb {
+	fill: #fff;
+}
+
+.is-on .lamp__shade {
+	fill: #5a3b08;
+}
+
+.is-on .lamp__shine {
+	stroke: #a57722;
+}
+
+/* エアコン */
+.ac-unit {
+	position: absolute;
+	top: calc(var(--u) * 34);
+	left: calc(var(--u) * 34);
+	right: calc(var(--u) * 34);
+	height: calc(var(--u) * 84);
+	overflow: hidden;
+	border-radius: calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 22) calc(var(--u) * 22);
+	background: #4b636c;
+}
+
+.ac-unit__lip {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: calc(var(--u) * 26);
+	background: #41575f;
+}
+
+.ac-unit__slot {
+	position: absolute;
+	left: calc(var(--u) * 20);
+	right: calc(var(--u) * 20);
+	bottom: calc(var(--u) * 8);
+	height: calc(var(--u) * 9);
+	border-radius: calc(var(--u) * 5);
+	background: #1a2f37;
+}
+
+.ac-unit__led {
+	position: absolute;
+	top: calc(var(--u) * 24);
+	right: calc(var(--u) * 24);
+	width: calc(var(--u) * 10);
+	height: calc(var(--u) * 10);
+	border-radius: 50%;
+	background: #2c4149;
+}
+
+.is-on .ac-unit {
+	background: #fff;
+}
+
+.is-on .ac-unit__lip {
+	background: #e3f1f4;
+}
+
+.is-on .ac-unit__slot {
+	background: #2c5b68;
+}
+
+.is-on .ac-unit__led {
+	background: #2fb38a;
+}
+
+.airflow {
+	position: absolute;
+	top: calc(var(--u) * 112);
+	left: 0;
+	width: 100%;
+	height: calc(var(--u) * 130);
+	opacity: 0;
+	transition: opacity .3s;
+}
+
+.airflow path:not(.airflow__sheet) {
+	fill: none;
+	stroke-width: 2.5;
+	vector-effect: non-scaling-stroke;
+}
+
+.airflow .airflow__sheet {
+	stroke: none;
+	opacity: .55;
+}
+
+.is-on .airflow {
+	opacity: 1;
+}
+
+/* カーテン（--level: 0 = 閉, 1 = 全開） */
+.window {
+	position: absolute;
+	top: calc(var(--u) * 46);
+	bottom: calc(var(--u) * 12);
+	left: calc(var(--u) * 34);
+	right: calc(var(--u) * 34);
+	overflow: hidden;
+	background: #cbdade;
+}
+
+.window svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.window__mullion {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 50%;
+	width: calc(var(--u) * 6);
+	margin-left: calc(var(--u) * -3);
+	background: #fff6f1;
+}
+
+.drape {
+	position: absolute;
+	top: calc(var(--u) * 38);
+	bottom: calc(var(--u) * 6);
+	width: calc((50% - calc(var(--u) * 30)) * (1 - var(--level, 0)));
+	border-radius: 0 0 calc(var(--u) * 3) calc(var(--u) * 3);
+	background: repeating-linear-gradient(90deg, #a9523f 0, #d17c67 calc(var(--u) * 9), #e29a86 calc(var(--u) * 14), #c66e59 calc(var(--u) * 21), #a9523f calc(var(--u) * 27));
+	transition: width .6s var(--ease);
+}
+.drape--left {
+	left: calc(var(--u) * 30);
+}
+
+.drape--right {
+	right: calc(var(--u) * 30);
+}
+
+.curtain-rail {
+	position: absolute;
+	top: calc(var(--u) * 32);
+	left: calc(var(--u) * 22);
+	right: calc(var(--u) * 22);
+	height: calc(var(--u) * 9);
+	border-radius: calc(var(--u) * 5);
+	background: #8f6a60;
+}
+
+.is-on .curtain-rail {
+	background: #5a2a1e;
+}
+
+/* ドアホン */
+.doorphone {
+	position: absolute;
+	top: calc(var(--u) * 34);
+	left: 50%;
+	width: calc(var(--u) * 128);
+	height: calc(var(--u) * 184);
+	margin-left: calc(var(--u) * -64);
+}
+
+.doorphone__edge {
+	fill: #3c4c44;
+}
+
+.doorphone__body {
+	fill: #50635a;
+}
+
+.doorphone__dark {
+	fill: #1a2521;
+}
+
+.doorphone__iris {
+	fill: #33453d;
+}
+
+.doorphone__lamp {
+	fill: #8da396;
+}
+
+.doorphone__speaker {
+	stroke: #1a2521;
+	stroke-width: 4;
+	stroke-linecap: round;
+}
+
+.is-on .doorphone__edge {
+	fill: #9dbb7c;
+}
+
+.is-on .doorphone__body {
+	fill: #fff;
+}
+
+.is-on .doorphone__dark {
+	fill: #233a18;
+}
+
+.is-on .doorphone__iris {
+	fill: #4f7a3a;
+}
+
+.is-on .doorphone__lamp {
+	fill: #e5533d;
+}
+
+.is-on .doorphone__speaker {
+	stroke: #233a18;
+}

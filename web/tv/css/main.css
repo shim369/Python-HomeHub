@@ -1,21 +1,13 @@
 /* =========================================================
    Python-HomeHub — TV 画面の共通スタイル
-   基準解像度 1920×1080(10フィートUI)。デザイン案(homehub.html)の CSS をもとにしている
-   設計書:3.3(版1.9)、4.4・4.5・8.2(版1.10)
+   基準解像度 1920×1080(10フィートUI)。デザイン案の CSS をもとにしている
+   設計書:3.3・4.4・4.5・8.2(版1.16)。家電の絵と色は shared/css/art.css
    - 他の解像度では、js/scale.js が .stage を拡大縮小する(1.3)
    - フォントは fonts/ に同梱したものを使う(外部から読み込まない。SEC-07)
    - 文字と背景のコントラスト比 4.5:1 以上(4.5)
    ========================================================= */
 
 /* ---------- フォント(同梱。fonts/README.md) ---------- */
-@font-face {
-	font-family: "Outfit";
-	font-style: normal;
-	font-weight: 100 900;
-	font-display: swap;
-	src: url("../fonts/Outfit-Variable.woff2") format("woff2");
-}
-
 @font-face {
 	font-family: "Zen Kaku Gothic New";
 	font-style: normal;
@@ -41,41 +33,57 @@
 }
 
 :root {
-	/* 色 */
-	--bg: #0b0d11;
-	--surface: #14171d;
-	--surface-2: #1f232b; /* フォーカス時 */
-	--tile-off: #22262e;
-	--line: rgba(255, 255, 255, 0.06);
-	--line-2: rgba(255, 255, 255, 0.1);
+	/* 色。--bg と --accent は、選んでいる家電に合わせて変わる(下の data-ambient) */
+	--bg: #0b1c23;
+	--surface: rgba(255, 255, 255, 0.1);
+	--surface-2: rgba(255, 255, 255, 0.17); /* フォーカス時 */
+	--panel: #1c2f37; /* ダイアログなど、下が透けてはいけない面 */
+	--tile-off: rgba(255, 255, 255, 0.12);
+	--line: transparent; /* ハイコントラストのときだけ枠線を出す */
+	--line-2: rgba(255, 255, 255, 0.12);
 
-	--text: #f4f1ea;
-	--text-2: #a9afb8;
-	--text-3: #8a909a;
+	--text: #f2f6f6;
+	--text-2: #b7c5c9;
+	--text-3: #a3b3b8;
 
-	--accent: #ffb547; /* 電源オン(暖色) */
-	--accent-ink: #1a1206;
-	--accent-soft: rgba(255, 181, 71, 0.15);
-	--accent-line: rgba(255, 181, 71, 0.25);
-	--warm-bg: #1b1813;
-	--warm-bg-2: #28231b;
+	--accent: #a9dce6;
+	--accent-ink: #0c1a20;
 
-	--net: #6fd3b0; /* 通信・オンライン */
+	--net: #7fd6b0; /* 通信・オンライン */
 
-	--alert: #ff6b5e;
+	--alert: #ff7a6e;
 
 	/* リモコンのカラーボタン(4.1) */
-	--key-red: #ff4d4d;
-	--key-blue: #3d8bff;
+	--key-red: #f26d6d;
+	--key-blue: #5c9bff;
 
 	/* フォント */
 	--font-ja: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
-	--font-num: "Outfit", var(--font-ja);
+	--font-num: "Saira Extra Condensed", "Arial Narrow", var(--font-ja);
 
 	/* 形 */
-	--r-card: 30px;
-	--r-btn: 22px;
+	--r-card: 20px;
+	--r-btn: 24px;
 	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 選んでいる家電に合わせて、部屋の色を変える(home-render.js の selectCard) */
+body[data-ambient="light"] {
+	--bg: #1a1710;
+	--panel: #2f2a1f;
+	--accent: #f4b95c;
+}
+
+body[data-ambient="curtain"] {
+	--bg: #211512;
+	--panel: #38261f;
+	--accent: #f0b6a4;
+}
+
+body[data-ambient="doorbell"] {
+	--bg: #121b15;
+	--panel: #233027;
+	--accent: #c4dda8;
 }
 
 *,
@@ -88,13 +96,15 @@ html,
 body {
 	margin: 0;
 	height: 100%;
-	background: var(--bg);
 	overflow: hidden;
 }
 
 body {
+	background: var(--bg);
 	color: var(--text);
 	font-family: var(--font-ja);
+	font-weight: 500;
+	transition: background-color 0.6s;
 	-webkit-font-smoothing: antialiased;
 }
 
@@ -142,7 +152,7 @@ svg {
 	padding: 64px 96px 44px; /* TV のオーバースキャン対策の安全領域(4.5) */
 	display: flex;
 	flex-direction: column;
-	gap: 40px;
+	gap: 28px;
 	transform-origin: 0 0;
 }
 
@@ -150,72 +160,196 @@ svg {
 	flex: 1;
 	min-height: 0;
 	display: flex;
-	gap: 48px;
+	flex-direction: column;
 }
 
-/* ---------- 左の列 ---------- */
-.rail {
-	width: 480px;
-	flex-shrink: 0;
+/* ---------- 上端:時計・天気・通知・設定 ---------- */
+.header {
+	height: 140px;
+	flex: none;
 	display: flex;
-	flex-direction: column;
-	justify-content: space-between;
+	align-items: center;
+	gap: 44px;
 }
 
 .clock {
-	display: block;
-	/* 数字の上端を、右側の部屋タブ・ボタンの上端にそろえる(文字の枠の上に約22pxの余白があるため) */
-	margin-top: -22px;
-	margin-left: -8px;
-	font-size: 172px;
-	font-weight: 200;
-	line-height: 0.9;
-	letter-spacing: -0.045em;
-}
-
-.date {
-	margin: 18px 0 0;
-	font-size: 30px;
-	color: var(--text-2);
-	letter-spacing: 0.04em;
+	font-size: 190px;
+	font-weight: 300;
+	line-height: 140px;
+	letter-spacing: -2px;
 }
 
 .greeting {
-	margin: 44px 0 0;
 	font-size: 40px;
 	font-weight: 700;
-	letter-spacing: 0.02em;
+	line-height: 1.3;
 }
 
-.summary {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	margin: 14px 0 0;
-	font-size: 24px;
+.date {
+	margin-top: 8px;
+	font-size: 28px;
 	color: var(--text-2);
 }
 
-.summary strong {
-	color: var(--text);
+.weather {
+	margin-left: auto;
+	display: flex;
+	align-items: center;
+	gap: 24px;
+}
+
+.weather__icon {
+	width: 84px;
+	height: 84px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.weather__temp {
+	font-size: 116px;
+	font-weight: 300;
+	line-height: 1;
+}
+
+.weather__summary,
+.weather__sub {
+	display: flex;
+	gap: 26px;
+	font-size: 26px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.weather__sub b {
+	font-size: 30px;
 	font-weight: 500;
+	line-height: 1;
+}
+
+.weather__updated {
+	margin-top: 4px;
+	font-size: 22px;
+	color: var(--text-2);
+}
+
+.weather__updated .num {
+	font-size: 26px;
+	line-height: 1;
+}
+
+.weather__sub[hidden],
+.weather__updated[hidden] {
+	display: none;
+}
+
+.header__actions {
+	display: flex;
+	gap: 16px;
+	margin-left: 12px;
+}
+
+/* アイコンボタン(通知・設定) */
+.icon-btn {
+	position: relative;
+	width: 72px;
+	height: 72px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--surface);
+}
+
+.icon-btn svg {
+	width: 32px;
+	height: 32px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.badge {
+	position: absolute;
+	top: -4px;
+	right: -4px;
+	min-width: 30px;
+	height: 30px;
+	padding: 0 7px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 15px;
+	background: var(--alert);
+	color: #1a0605;
+	font-size: 22px;
+	font-weight: 500;
+	line-height: 1;
+}
+
+.badge[hidden] {
+	display: none;
+}
+
+/* ---------- 部屋タブと稼働中の台数 ---------- */
+.toolbar {
+	flex: none;
+	margin-top: 26px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.tabs {
+	display: flex;
+	gap: 36px;
+}
+
+.tab {
+	height: 72px;
+	padding: 5px 8px 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	border-bottom: 5px solid transparent;
+	border-radius: 8px 8px 0 0;
+	color: var(--text-2);
+	font-size: 30px;
+	font-weight: 700;
+}
+
+.tab:first-child {
+	margin-left: -8px; /* 文字の左端を、時計・カードの左端にそろえる */
+}
+
+.tab[aria-selected="true"] {
+	border-color: var(--text);
+	color: var(--text);
+}
+
+.tab__count {
+	font-size: 34px;
+	font-weight: 500;
+	line-height: 1;
+}
+
+.summary {
+	font-size: 26px;
+	color: var(--text-2);
 }
 
 .dot {
-	width: 10px;
-	height: 10px;
+	width: 12px;
+	height: 12px;
 	border-radius: 50%;
 	flex-shrink: 0;
 }
 
-.dot--accent {
-	background: var(--accent);
-	box-shadow: 0 0 12px var(--accent);
-}
-
 .dot--net {
-	width: 8px;
-	height: 8px;
 	background: var(--net);
 }
 
@@ -224,105 +358,225 @@ svg {
 	background: var(--alert);
 }
 
-/* 天気 */
-.weather {
+/* ---------- 家電カード(横一列。選んでいるカードだけを広げる) ---------- */
+.cards {
+	flex: 1;
+	min-height: 0;
+	margin-top: 24px;
 	display: flex;
-	align-items: center;
 	gap: 28px;
-	padding: 28px 32px;
-	border-radius: 28px;
-	background: var(--surface);
-	box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.weather__icon {
-	width: 64px;
-	height: 64px;
-	fill: none;
-	stroke: #ffc872;
-	stroke-width: 1.6;
-	stroke-linecap: round;
+.card {
+	position: relative;
+	flex: 1 0 0;
+	min-width: 0;
+	overflow: hidden;
+	border-radius: var(--r-card);
+	background: var(--off);
+	color: var(--text);
+	--sub: #b9c6c6;
+	transition: flex-grow 0.38s var(--ease), background-color 0.3s;
 }
 
-.weather__body {
+/* 部屋タブで絞り込んだときに隠すカード */
+.card[hidden] {
+	display: none;
+}
+
+.card.is-selected {
+	flex-grow: 2.3;
+}
+
+.card.is-on {
+	background: var(--hue);
+	color: #0c1a20;
+	--sub: #24363c;
+}
+
+.card__art {
+	height: 42%;
+}
+
+.card__body {
+	position: absolute;
+	left: 34px;
+	right: 34px;
+	bottom: 30px;
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
-	flex: 1;
 }
 
-.weather__main {
+.card__room {
+	font-size: 24px;
+	color: var(--sub);
+}
+
+.card__name {
+	font-size: 38px;
+	font-weight: 700;
+	line-height: 1.3;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.card__note {
+	margin-top: 14px;
+	font-size: 24px;
+	line-height: 1.35;
+	white-space: pre;
+	color: var(--sub);
+}
+
+/* 「最後の呼び出し」は、広げたカードでだけ付ける */
+.card:not(.is-selected) .card__label {
+	display: none;
+}
+
+.card__value {
+	height: 122px;
 	display: flex;
-	align-items: baseline;
-	gap: 14px;
+	align-items: flex-end;
+	font-size: 60px;
+	font-weight: 700;
+	line-height: 0.9;
+	white-space: nowrap;
+	animation: value-fade 0.4s 0.1s backwards;
 }
 
-.weather__temp {
-	font-size: 72px;
-	font-weight: 300;
-	line-height: 1;
-	letter-spacing: -0.03em;
+.card__value.is-long {
+	font-size: 44px;
 }
 
-.weather__cond {
-	font-size: 28px;
-	font-weight: 500;
-}
-
-.weather__sub {
-	display: flex;
-	gap: 20px;
-	font-size: 22px;
-	color: var(--text-2);
-}
-
-.weather__sub b {
-	color: var(--text);
+.card__value.is-number {
+	font-family: var(--font-num);
+	font-size: 120px;
 	font-weight: 400;
 }
 
-/* シーン */
-.scenes {
+.card__unit {
+	align-self: flex-start;
+	margin: 0.3em 0 0 6px;
+	font-size: 0.5em;
+	line-height: 1;
+}
+
+.card__unit.is-percent {
+	margin-top: 0.82em;
+}
+
+/* 選んでいるカードは、値を右下に大きく出す */
+.card.is-selected .card__value {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	height: 190px;
+	font-size: 88px;
+	animation: value-rise 0.45s 0.1s var(--ease) backwards;
+}
+
+.card.is-selected .card__value.is-long {
+	font-size: 72px;
+}
+
+.card.is-selected .card__value.is-number {
+	font-size: 200px;
+}
+
+@keyframes value-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes value-rise {
+	from {
+		opacity: 0;
+		transform: translateY(14px);
+	}
+}
+
+/* 目盛り(選んでいて、動いているカードにだけ出す) */
+.scale {
+	display: none;
+}
+
+.card.is-selected.is-on .scale {
+	position: absolute;
+	top: 48%;
+	left: 34px;
+	right: 34px;
+	height: 38px;
 	display: flex;
-	flex-direction: column;
-	gap: 16px;
+	align-items: flex-end;
+	gap: 20px;
+	color: var(--sub);
+	font-family: var(--font-num);
+	font-size: 30px;
+	line-height: 1;
+	animation: value-fade 0.4s 0.12s backwards;
 }
 
-.label {
-	margin: 0;
-	font-size: 22px;
-	font-weight: 500;
-	color: var(--text-3);
-	letter-spacing: 0.12em;
+.scale__ticks {
+	flex: 1;
+	height: 100%;
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
 }
 
-.scenes__grid {
+.scale__ticks span {
+	width: 3px;
+	height: 14px;
+	border-radius: 3px;
+	background: #0c1a20;
+	opacity: 0.45;
+}
+
+.scale__ticks .is-major {
+	height: 22px;
+}
+
+.scale__ticks .is-current {
+	width: 6px;
+	height: 38px;
+	opacity: 1;
+}
+
+/* オフラインの家電はグレー表示(3.3・8.1)。文字でも「オフライン」と出す */
+.card.is-offline {
+	background: #2a3033;
+	color: #c3cbce;
+}
+
+/* ---------- シーン ---------- */
+.scenes {
+	flex: none;
+	margin-top: 32px;
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 16px;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 28px;
 }
 
 .scene {
 	position: relative;
-	height: 112px;
-	padding: 0 24px;
+	height: 96px;
+	padding: 0 28px;
 	display: flex;
 	align-items: center;
-	gap: 18px;
-	border-radius: 24px;
+	gap: 20px;
+	border-radius: var(--r-btn);
 	background: var(--surface);
-	color: #e2dfd8;
-	box-shadow: inset 0 0 0 1px var(--line);
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease, color 0.28s ease;
 }
 
 .scene svg {
-	width: 32px;
-	height: 32px;
+	width: 36px;
+	height: 36px;
 	flex-shrink: 0;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 1.8;
+	stroke-width: 2;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
@@ -330,27 +584,27 @@ svg {
 .scene__text {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-}
-
-.scene__name {
-	font-size: 26px;
-	font-weight: 700;
-}
-
-.scene__desc {
-	font-size: 18px;
-	color: var(--text-3);
 	white-space: nowrap;
 }
 
-/* リモコンのカラーボタンで実行できるシーンの目印(4.1 赤=おやすみ、青=外出) */
+.scene__name {
+	font-size: 28px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.scene__desc {
+	font-size: 22px;
+	line-height: 1.35;
+	color: var(--text-2);
+}
+
+/* リモコンの赤・青ボタンでも実行できる印 */
 .color-key {
-	position: absolute;
-	top: 16px;
-	right: 16px;
-	width: 10px;
-	height: 10px;
+	width: 16px;
+	height: 16px;
+	margin-left: auto;
+	flex-shrink: 0;
 	border-radius: 50%;
 }
 
@@ -362,216 +616,22 @@ svg {
 	background: var(--key-blue);
 }
 
-/* ---------- 右エリア ---------- */
-.content {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 44px;
-}
-
-.topbar {
-	height: 72px;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-}
-
-.topbar__actions {
-	display: flex;
-	gap: 12px;
-}
-
-/* 部屋タブ */
-.tabs {
-	display: flex;
-	gap: 12px;
-}
-
-.tab {
-	height: 72px;
-	padding: 0 28px 0 32px;
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	border-radius: var(--r-btn);
-	font-size: 26px;
-	font-weight: 700;
-	color: var(--text-2);
-	box-shadow: inset 0 0 0 1px var(--line-2);
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease, color 0.28s ease;
-}
-
-.tab__count {
-	min-width: 36px;
-	height: 36px;
-	padding: 0 8px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 18px;
-	font-size: 20px;
-	font-weight: 500;
-	background: rgba(255, 255, 255, 0.07);
-	color: #c9cdd3;
-}
-
-.tab[aria-selected="true"] {
-	background: var(--text);
-	color: var(--bg);
-	box-shadow: none;
-}
-
-.tab[aria-selected="true"] .tab__count {
-	background: rgba(11, 13, 17, 0.1);
-	color: var(--bg);
-}
-
-/* アイコンボタン(通知・設定) */
-.icon-btn {
-	position: relative;
-	width: 72px;
-	height: 72px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: var(--r-btn);
-	background: var(--surface);
-	color: #e2dfd8;
-	box-shadow: inset 0 0 0 1px var(--line);
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease;
-}
-
-.icon-btn svg {
-	width: 30px;
-	height: 30px;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.8;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-.badge {
-	position: absolute;
-	top: 10px;
-	right: 10px;
-	min-width: 26px;
-	height: 26px;
-	padding: 0 6px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 13px;
-	background: var(--alert);
-	color: #1a0605;
-	font-size: 16px;
-	font-weight: 600;
-	box-shadow: 0 0 0 3px var(--surface);
-}
-
-.badge[hidden] {
-	display: none;
-}
-
-/* ---------- 家電カード ---------- */
-.grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr)); /* 2列×2行(3.3) */
-	grid-auto-rows: 368px;
-	gap: 28px;
-}
-
-.card {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	justify-content: space-between;
-	padding: 34px 40px 34px;
-	border-radius: var(--r-card);
-	background: var(--surface);
-	box-shadow: inset 0 0 0 1px var(--line);
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease;
-	animation: card-in 0.45s var(--ease) backwards; /* both だとフォーカスの scale を上書きしてしまう */
-}
-
-/* 部屋タブで絞り込んだときに隠すカード。.card の display: flex が hidden 属性より優先されるため、明示する */
-.card[hidden] {
-	display: none;
-}
-
-/* 電源オン */
-.card--power {
-	background: var(--warm-bg);
-	box-shadow: inset 0 0 0 1px var(--accent-line);
-}
-
-@keyframes card-in {
-	from {
-		opacity: 0;
-		transform: translateY(12px);
-	}
-
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-
-.card__head {
-	display: flex;
-	justify-content: space-between;
-	align-items: flex-start;
-}
-
-.card__badges {
-	display: flex;
-	gap: 10px;
-	align-items: center;
-}
-
-.card__body {
-	display: flex;
-	flex-direction: column;
-	gap: 18px;
-}
-
-.card__title {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
-.card__name {
-	line-height: 1.3;
-	font-size: 36px;
-	font-weight: 700;
-}
-
-.card__room {
-	line-height: 1.3;
-	font-size: 24px;
-	color: var(--text-2);
-}
-
-/* アイコンタイル */
+/* アイコンタイル(家電操作画面の見出し) */
 .tile {
-	width: 80px;
-	height: 80px;
+	width: 88px;
+	height: 88px;
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 22px;
+	border-radius: 24px;
 	background: var(--tile-off);
 	color: var(--text-2);
-	transition: background-color 0.28s ease, color 0.28s ease, box-shadow 0.28s ease;
 }
 
 .tile svg {
-	width: 38px;
-	height: 38px;
+	width: 42px;
+	height: 42px;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.8;
@@ -579,73 +639,13 @@ svg {
 	stroke-linejoin: round;
 }
 
-.card--power .tile {
-	background: var(--accent);
-	color: var(--accent-ink);
-	box-shadow: 0 10px 30px rgba(255, 181, 71, 0.33);
-}
-
-/* ステータスピル(ON・OFF・開 など。色だけでなく文字で状態を示す。8.3) */
-.pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
-	padding: 8px 18px;
-	border-radius: 999px;
-	font-family: var(--font-num);
-	font-size: 20px;
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	background: rgba(255, 255, 255, 0.06);
-	color: var(--text-2);
-}
-
-.card--power .pill {
-	background: var(--accent-soft);
-	color: var(--accent);
-}
-
-/* 数値 */
-.metric {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-}
-
-.metric--end {
-	align-items: flex-end;
-}
-
-.metric__stack {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
-.metric__label {
-	font-size: 22px;
-	color: var(--text-2);
-}
-
-.metric__value {
-	font-size: 64px;
-	font-weight: 300;
-	line-height: 1;
-}
-
-.metric__unit {
-	font-size: 26px;
-	color: var(--text-2);
-	margin-left: 4px;
-}
-
-/* 細いバー(明るさ・開き具合)。値は --value(0〜1)で渡す */
+/* 細いバー(開き具合)。値は --value(0〜1)で渡す */
 .bar {
 	position: relative;
 	display: block;
-	height: 6px;
-	border-radius: 3px;
-	background: rgba(255, 255, 255, 0.08);
+	height: 10px;
+	border-radius: 5px;
+	background: rgba(255, 255, 255, 0.14);
 	overflow: hidden;
 }
 
@@ -655,56 +655,15 @@ svg {
 	right: 0;
 	bottom: 0;
 	left: 0;
-	border-radius: 3px;
-	background: #4a505a;
+	background: var(--accent);
 	transform: scaleX(var(--value, 0));
 	transform-origin: left center;
-	transition: transform 0.5s var(--ease), background-color 0.3s ease;
-}
-
-.card--power .bar__fill {
-	background: var(--accent);
-}
-
-.aside-chip {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 10px 16px;
-	border-radius: 14px;
-	background: rgba(255, 255, 255, 0.05);
-	font-size: 20px;
-	color: var(--text-2);
-}
-
-.aside-chip svg {
-	width: 20px;
-	height: 20px;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.8;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-.aside-chip b {
-	color: var(--text);
-	font-weight: 400;
-}
-
-.doorbell-last {
-	font-size: 30px;
-	font-weight: 500;
-	line-height: 1.3;
-}
-
-/* オフライン時はグレー表示(3.3・8.1)。ピルにも「オフライン」と出す */
-.card.is-offline {
-	opacity: 0.45;
+	transition: transform 0.5s var(--ease);
 }
 
 /* ---------- フォーカス(リモコン操作。4.4) ----------
- * focus.js が付ける .is-focused と、ブラウザのフォーカス(:focus)の両方に効かせる */
+ * focus.js が付ける .is-focused と、ブラウザのフォーカス(:focus)の両方に効かせる。
+ * 要素との間を背景色で空けて、白い枠で囲む(outline は古いブラウザで角が丸くならないため使わない) */
 .card:focus,
 .card.is-focused,
 .scene:focus,
@@ -712,44 +671,38 @@ svg {
 .tab:focus,
 .tab.is-focused,
 .icon-btn:focus,
-.icon-btn.is-focused {
-	position: relative;
+.icon-btn.is-focused,
+.back-button:focus,
+.back-button.is-focused,
+.control:focus,
+.control.is-focused,
+.list-item:focus,
+.list-item.is-focused,
+.dialog__button:focus,
+.dialog__button.is-focused,
+.alert__close:focus,
+.alert__close.is-focused,
+.offline__retry:focus,
+.offline__retry.is-focused {
 	z-index: 2;
-	box-shadow:
-		0 0 0 4px var(--text),
-		0 0 0 14px rgba(244, 241, 234, 0.1),
-		0 34px 80px rgba(0, 0, 0, 0.6);
+	box-shadow: 0 0 0 6px var(--ring-gap, var(--bg)), 0 0 0 11px var(--ring, #fff);
 }
 
-.card:focus,
-.card.is-focused {
-	transform: scale(1.045);
-	background: var(--surface-2);
-}
-
-.card--power:focus,
-.card--power.is-focused {
-	background: var(--warm-bg-2);
-}
-
-.scene:focus,
-.scene.is-focused,
 .tab:focus,
-.tab.is-focused,
-.icon-btn:focus,
-.icon-btn.is-focused {
-	transform: scale(1.06);
+.tab.is-focused {
+	border-radius: 12px;
+	border-color: transparent;
+	background: var(--surface);
 }
 
 /* ---------- 操作ガイド ---------- */
 .hintbar {
-	height: 52px;
-	padding-top: 4px;
+	height: 40px;
+	flex: none;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	border-top: 1px solid var(--line);
-	font-size: 22px;
+	font-size: 24px;
 	color: var(--text-2);
 }
 
@@ -757,26 +710,23 @@ svg {
 	display: flex;
 	align-items: center;
 	gap: 40px;
-	padding-top: 20px;
 }
 
 .hintbar__status {
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	padding-top: 20px;
-	font-size: 20px;
-	color: var(--text-3);
-}
-
-.brand {
-	letter-spacing: 0.06em;
+	gap: 12px;
+	font-size: 22px;
 }
 
 .hint {
 	display: flex;
 	align-items: center;
-	gap: 12px;
+	gap: 16px;
+}
+
+.hint[hidden] {
+	display: none;
 }
 
 .hint__action {
@@ -784,64 +734,39 @@ svg {
 }
 
 .key {
-	height: 34px;
+	min-width: 40px;
+	height: 40px;
+	padding: 0 12px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 9px;
-	box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
-	color: #e2dfd8;
-	font-size: 17px;
+	border-radius: 8px;
+	background: var(--surface-2);
+	color: var(--text);
+	font-size: 20px;
 	font-weight: 700;
+	line-height: 1;
 }
 
-.key--arrow {
-	width: 34px;
-}
-
-.key--arrow svg {
-	width: 14px;
-	height: 14px;
-	fill: #e2dfd8;
-}
-
-.key--text {
-	padding: 0 12px;
+.key__arrows {
+	width: 26px;
+	height: 26px;
+	fill: currentColor;
 }
 
 .key--ok {
-	padding: 0 12px;
-	border-radius: 17px;
 	background: var(--text);
 	color: var(--bg);
-	box-shadow: none;
-	font-weight: 600;
 }
 
-/* リモコンのカラーボタン(赤=おやすみ、青=外出) */
-.color-dot {
-	width: 16px;
-	height: 16px;
-	border-radius: 50%;
-}
-
-.color-dot--red {
-	background: var(--key-red);
-}
-
-.color-dot--blue {
-	margin-left: 8px;
-	background: var(--key-blue);
-}
-
-/* ---------- トースト(8.1。今はまだ使っていない) ---------- */
+/* ---------- トースト(8.1) ---------- */
 .toast {
 	position: absolute;
 	left: 50%;
 	bottom: 120px;
 	padding: 20px 32px;
 	border-radius: 20px;
-	background: #23272f;
+	background: #34454d;
 	box-shadow: inset 0 0 0 1px var(--line-2), 0 24px 60px rgba(0, 0, 0, 0.5);
 	font-size: 24px;
 	font-weight: 500;
@@ -883,7 +808,7 @@ svg {
 	top: 0;
 	left: 0;
 	right: 0;
-	bottom: 136px; /* 操作ガイドの上まで覆う(ホームの時計がのぞかないよう、上端から覆う) */
+	bottom: 92px; /* 操作ガイドの上まで覆う(ホームの時計や、シーンのフォーカスの枠がのぞかないように) */
 	padding: 64px 96px 0;
 	overflow: hidden;
 	z-index: 5;
@@ -940,8 +865,8 @@ svg {
 	box-shadow: inset 0 0 0 1px var(--line);
 	font-size: 26px;
 	font-weight: 700;
-	color: #e2dfd8;
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease;
+	color: var(--text);
+	transition: background-color 0.28s ease;
 }
 
 .control--button {
@@ -973,11 +898,9 @@ svg {
 .setting__value {
 	padding: 6px 20px;
 	border-radius: 999px;
-	background: rgba(255, 255, 255, 0.06);
+	background: rgba(255, 255, 255, 0.12);
 	color: var(--text-2);
-	font-family: var(--font-num);
 	font-size: 22px;
-	letter-spacing: 0.06em;
 }
 
 .switch.is-on .switch__state,
@@ -1002,15 +925,15 @@ svg {
 }
 
 .slider__value {
-	font-size: 52px;
-	font-weight: 300;
+	font-size: 84px;
+	font-weight: 400;
 	line-height: 1;
 	color: var(--text);
 }
 
 .slider__unit {
 	margin-left: 4px;
-	font-size: 24px;
+	font-size: 42px;
 	color: var(--text-2);
 }
 
@@ -1019,7 +942,7 @@ svg {
 	display: block;
 	height: 10px;
 	border-radius: 5px;
-	background: rgba(255, 255, 255, 0.08);
+	background: rgba(255, 255, 255, 0.14);
 	overflow: hidden;
 }
 
@@ -1035,11 +958,45 @@ svg {
 	transition: transform 0.2s var(--ease);
 }
 
+/* 右側に、その家電の絵を大きく出す。明るさ・開き具合・風が、操作に合わせて変わる */
+.device-art {
+	position: absolute;
+	top: 64px;
+	right: 96px;
+	width: 520px;
+	height: 640px;
+	overflow: hidden;
+	border-radius: 28px;
+	background: var(--off);
+	transition: background-color 0.3s;
+}
+
+.device-art.is-on {
+	background: var(--hue);
+}
+
+.device-art.is-offline {
+	background: #2a3033;
+}
+
+.device-art .art {
+	--u: 1.7px;
+	height: 100%;
+}
+
+.device-art .window {
+	bottom: 64px;
+}
+
+.device-art .drape {
+	bottom: 54px;
+}
+
 /* 家電ごとの並び(base.js の columns と同じ列の数) */
 .device-body {
 	display: grid;
 	gap: 20px;
-	max-width: 1100px;
+	max-width: 1140px;
 }
 
 .device-body--light,
@@ -1098,25 +1055,24 @@ svg {
 }
 
 .temp-display__value {
-	font-size: 72px;
+	font-size: 150px;
 	font-weight: 300;
 	line-height: 1;
 }
 
 .temp-display__current .num {
-	font-size: 34px;
-	font-weight: 300;
+	font-size: 56px;
+	font-weight: 400;
 }
 
 .temp-button {
-	font-family: var(--font-num);
 	font-size: 44px;
-	font-weight: 300;
 }
 
 .doorbell-display__value {
+	font-family: var(--font-ja);
 	font-size: 44px;
-	font-weight: 300;
+	font-weight: 700;
 }
 
 .list-empty {
@@ -1168,8 +1124,10 @@ svg {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
-	max-width: 1300px;
+	max-width: 1324px;
 	min-height: 0;
+	margin: -12px;
+	padding: 12px; /* フォーカスの枠が、はみ出しの切り取り(overflow)で欠けないように */
 	overflow: hidden;
 }
 
@@ -1183,8 +1141,8 @@ svg {
 	border-radius: var(--r-btn);
 	background: var(--surface);
 	box-shadow: inset 0 0 0 1px var(--line);
-	color: #e2dfd8;
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease;
+	color: var(--text);
+	transition: background-color 0.28s ease;
 }
 
 .list-item__icon {
@@ -1284,8 +1242,7 @@ svg {
 	gap: 8px;
 	padding: 28px 32px;
 	border-radius: var(--r-card);
-	background: var(--warm-bg);
-	box-shadow: inset 0 0 0 1px var(--accent-line);
+	background: var(--surface);
 }
 
 .pin p {
@@ -1299,13 +1256,14 @@ svg {
 }
 
 .pin__url {
+	font-family: var(--font-ja);
 	font-size: 26px;
 	color: var(--accent);
 }
 
 .pin__code {
-	font-size: 88px;
-	font-weight: 300;
+	font-size: 120px;
+	font-weight: 400;
 	letter-spacing: 0.12em;
 	line-height: 1.1;
 }
@@ -1332,7 +1290,8 @@ svg {
 	width: 960px;
 	padding: 48px 56px;
 	border-radius: var(--r-card);
-	background: #181b22;
+	background: var(--panel);
+	--ring-gap: var(--panel);
 	box-shadow: inset 0 0 0 1px var(--line-2), 0 40px 120px rgba(0, 0, 0, 0.6);
 	animation: screen-in 0.28s var(--ease) backwards;
 }
@@ -1369,7 +1328,6 @@ svg {
 	font-size: 28px;
 	font-weight: 700;
 	text-align: center;
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease;
 }
 
 .dialog__button--yes {
@@ -1392,8 +1350,11 @@ svg {
 	gap: 12px;
 	padding: 32px 36px;
 	border-radius: var(--r-card);
-	background: var(--warm-bg-2);
-	box-shadow: inset 0 0 0 1.5px rgba(255, 181, 71, 0.5), 0 34px 90px rgba(0, 0, 0, 0.6);
+	background: #c4dda8; /* ドアホンの色(shared/css/art.css) */
+	color: #0c1a20;
+	--ring: #0c1a20;
+	--ring-gap: #c4dda8;
+	box-shadow: 0 34px 90px rgba(0, 0, 0, 0.6);
 	animation: screen-in 0.28s var(--ease) backwards;
 }
 
@@ -1407,7 +1368,7 @@ svg {
 	width: 36px;
 	height: 36px;
 	fill: none;
-	stroke: var(--accent);
+	stroke: currentColor;
 	stroke-width: 1.8;
 	stroke-linecap: round;
 	stroke-linejoin: round;
@@ -1417,7 +1378,7 @@ svg {
 .alert__time {
 	margin: 0;
 	font-size: 22px;
-	color: var(--text-2);
+	color: #24363c;
 }
 
 .alert__message {
@@ -1439,7 +1400,6 @@ svg {
 	font-size: 26px;
 	font-weight: 700;
 	text-align: center;
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease;
 }
 
 /* SC-08 接続エラー:全画面 */
@@ -1457,6 +1417,11 @@ svg {
 	align-items: center;
 	gap: 16px;
 	text-align: center;
+}
+
+.alert__close {
+	background: #0c1a20;
+	color: #f2f6f6;
 }
 
 .offline__box .offline__retry {
@@ -1494,8 +1459,8 @@ svg {
 	box-shadow: inset 0 0 0 1px var(--line);
 	font-size: 24px;
 	font-weight: 700;
-	color: #e2dfd8;
-	transition: transform 0.28s var(--ease), box-shadow 0.28s ease, background-color 0.28s ease;
+	color: var(--text);
+	transition: background-color 0.28s ease;
 }
 
 .back-button__icon {
@@ -1508,98 +1473,82 @@ svg {
 	stroke-linejoin: round;
 }
 
-/* ---------- SC-02〜08 のフォーカス(4.4。ホームと同じ見せ方) ---------- */
-.back-button.is-focused,
-.back-button:focus,
-.control.is-focused,
-.control:focus,
-.list-item.is-focused,
-.list-item:focus,
-.dialog__button.is-focused,
-.dialog__button:focus,
-.alert__close.is-focused,
-.alert__close:focus,
-.offline__retry.is-focused,
-.offline__retry:focus {
-	z-index: 2;
-	transform: scale(1.03);
-	box-shadow:
-		0 0 0 4px var(--text),
-		0 0 0 14px rgba(244, 241, 234, 0.1),
-		0 34px 80px rgba(0, 0, 0, 0.6);
-}
-
-.back-button.is-focused,
-.control.is-focused,
-.list-item.is-focused {
-	background: var(--surface-2);
-}
-
 /* ---------- 表示設定(8.3。SC-05 で切り替え、<html> のクラスで当てる) ---------- */
 
 /* 文字サイズ「大」:主な文字を約1.2倍にする */
 .font-large .card__name {
-	font-size: 42px;
+	font-size: 44px;
 }
 
-/* シーンのボタンは幅が狭いので、左右の余白を詰めて「映画モード」「消灯・空調・閉」を1行に収める */
-.font-large .scene {
-	padding: 0 16px;
-	gap: 12px;
+.font-large .card__room,
+.font-large .card__note {
+	font-size: 27px;
 }
 
 .font-large .scene__name {
-	font-size: 30px;
-	white-space: nowrap;
+	font-size: 33px;
 }
 
-.font-large .scene__desc {
-	font-size: 21px;
-}
-
-/* 入りきらない「更新」は、単語の途中で切らずに次の行へ送る */
-.font-large .weather__sub {
-	flex-wrap: wrap;
-	gap: 0 20px;
-	white-space: nowrap;
-}
-
-.font-large .list-item__title {
-	font-size: 36px;
-}
-
-.font-large .card__room {
-	font-size: 28px;
-}
-
-.font-large .metric__label,
-.font-large .weather__sub,
-.font-large .summary,
+.font-large .scene__desc,
+.font-large .weather__updated,
 .font-large .list-item__text,
-.font-large .control__label,
-.font-large .hintbar {
+.font-large .control__label {
 	font-size: 26px;
 }
 
-.font-large .tab,
+.font-large .summary,
+.font-large .date {
+	font-size: 31px;
+}
+
+.font-large .weather__summary,
+.font-large .weather__sub,
+.font-large .hintbar,
 .font-large .control,
+.font-large .list-item__title {
+	font-size: 29px;
+}
+
+.font-large .tab {
+	font-size: 35px;
+}
+
 .font-large .alert__message {
-	font-size: 30px;
+	font-size: 40px;
 }
 
 /* ハイコントラスト:文字と背景のコントラスト比 7:1 以上(4.5) */
-.high-contrast {
+.high-contrast,
+.high-contrast body {
 	--bg: #000000;
 	--surface: #0a0a0a;
 	--surface-2: #1a1a1a;
+	--panel: #0a0a0a;
 	--tile-off: #2a2a2a;
 	--line: rgba(255, 255, 255, 0.5);
 	--line-2: rgba(255, 255, 255, 0.7);
 	--text: #ffffff;
 	--text-2: #e6e6e6;
 	--text-3: #d0d0d0;
-	--warm-bg: #1a1200;
-	--warm-bg-2: #2a1e00;
+}
+
+.high-contrast .card {
+	--sub: #f0f0f0;
+}
+
+.high-contrast .card.is-on {
+	color: #000000;
+	--sub: #000000;
+}
+
+.high-contrast .card:not(.is-on) {
+	background: #0a0a0a;
+}
+
+.high-contrast .card:not(.is-on):not(.is-focused),
+.high-contrast .scene:not(.is-focused),
+.high-contrast .icon-btn:not(.is-focused) {
+	box-shadow: inset 0 0 0 2px var(--line);
 }
 
 /* 動きを減らす:アニメーションを使わない(4.4) */

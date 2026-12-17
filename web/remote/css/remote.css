@@ -5,22 +5,21 @@
    ========================================================= */
 
 :root {
-	--bg: #0b0d11;
-	--surface: #14171d;
-	--surface-2: #1f232b;
-	--tile-off: #22262e;
-	--warm-bg: #1f1a12; /* 稼働中の家電 */
-	--line: rgba(255, 255, 255, 0.08);
-	--accent-line: rgba(255, 181, 71, 0.28);
+	--bg: #0b1c23;
+	--surface: #1b2b33;
+	--surface-2: #2c3d45;
+	--line: rgba(255, 255, 255, 0.1);
 
-	--text: #f4f1ea;
-	--text-2: #a9afb8;
-	--text-3: #8a909a;
+	--text: #f2f6f6;
+	--text-2: #b7c5c9;
+	--text-3: #a3b3b8;
 
-	--accent: #ffb547; /* 電源オン */
-	--accent-ink: #1a1206;
-	--accent-soft: rgba(255, 181, 71, 0.15);
-	--alert: #ff6b5e;
+	--accent: #f4b95c; /* 照明の色。主なボタンに使う */
+	--accent-ink: #0c1a20;
+	--accent-soft: rgba(244, 185, 92, 0.16);
+	--alert: #ff7a6e;
+
+	--font-num: "Saira Extra Condensed", "Arial Narrow", -apple-system, sans-serif;
 
 	--r: 20px;
 	--tap: 48px; /* 押せる大きさの下限(3.5) */
@@ -82,10 +81,10 @@ input:focus-visible {
 
 @keyframes flash {
 	from {
-		box-shadow: 0 0 0 6px rgba(255, 181, 71, 0.55);
+		box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.55);
 	}
 	to {
-		box-shadow: 0 0 0 0 rgba(255, 181, 71, 0);
+		box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
 	}
 }
 
@@ -284,52 +283,42 @@ input:focus-visible {
 }
 
 .device {
+	position: relative;
 	display: flex;
 	align-items: center;
-	gap: 14px;
-	min-height: 76px;
-	padding: 12px 12px 12px 14px;
-	border: 1px solid var(--line);
+	min-height: 112px;
+	padding: 12px 12px 12px 134px; /* 左は絵の分 */
+	overflow: hidden;
 	border-radius: var(--r);
-	background: var(--surface);
-	transition: background-color 0.25s, border-color 0.25s;
+	background: var(--off);
+	--sub: #b9c6c6;
+	transition: background-color 0.3s;
 }
 
-.device.is-active {
-	background: var(--warm-bg);
-	border-color: var(--accent-line);
+.device.is-on {
+	background: var(--hue);
+	color: #0c1a20;
+	--sub: #24363c;
 }
 
-.device__icon {
-	flex-shrink: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 48px;
-	height: 48px;
-	border-radius: 14px;
-	background: var(--tile-off);
-	color: var(--text-2);
-	transition: background-color 0.25s, color 0.25s;
+.device.is-offline {
+	background: #2a3033;
 }
 
-.device.is-active .device__icon {
-	background: var(--accent);
-	color: var(--accent-ink);
+/* TV のカードと同じ絵を、小さくして左端に置く(shared/css/art.css) */
+.device__art {
+	--u: 0.52px;
+	right: auto;
+	bottom: 0;
+	width: 122px;
 }
 
-.device__icon svg,
-.scene-button svg {
-	width: 24px;
-	height: 24px;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.8;
-	stroke-linecap: round;
-	stroke-linejoin: round;
+.hue-doorbell .device__art {
+	--u: 0.46px; /* 縦に長いので、切れないように小さくする */
 }
 
 .device__body {
+	position: relative; /* 照明の光の上に文字を出す */
 	flex: 1;
 	display: flex;
 	flex-direction: column;
@@ -337,45 +326,59 @@ input:focus-visible {
 }
 
 .device__name {
+	font-size: 15px;
 	font-weight: 700;
+	line-height: 1.3;
 }
 
-.device__status {
-	color: var(--text-2);
-	font-size: 14px;
-	font-variant-numeric: tabular-nums;
+.device__value {
+	display: flex;
+	align-items: baseline;
+	height: 42px;
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 42px;
 }
 
-.device.is-offline .device__icon,
-.device.is-offline .device__name {
-	opacity: 0.5;
+.device__value.is-number {
+	font-family: var(--font-num);
+	font-size: 46px;
+	font-weight: 400;
 }
 
-.device.is-offline .device__status {
+.device__unit {
+	margin-left: 3px;
+	font-size: 0.55em;
+}
+
+/* 「°」は数字と同じ大きさで右肩に付ける */
+.hue-aircon .device__unit {
+	margin-left: 1px;
+	font-size: 1em;
+}
+
+.device__note {
+	color: var(--sub);
+	font-size: 13px;
+	line-height: 1.4;
+	white-space: pre-line;
+}
+
+.device.is-offline .device__note {
 	color: var(--alert);
 }
 
-/* 明るさ・開き具合の細いバー。値は --value(0〜1) */
-.level {
-	display: block;
-	height: 4px;
-	margin: 6px 0 2px;
-	border-radius: 2px;
-	background: rgba(255, 255, 255, 0.1);
-	overflow: hidden;
+.scene-button svg {
+	width: 26px;
+	height: 26px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
-.level__fill {
-	display: block;
-	height: 100%;
-	border-radius: 2px;
-	background: var(--accent);
-	transform: scaleX(var(--value, 0));
-	transform-origin: left center;
-	transition: transform 0.5s ease-out;
-}
-
-/* 電源のスイッチ。押せる範囲は 64×48px、見た目のつまみはその中に描く。状態は文字(device__status)でも出す */
+/* 電源のスイッチ。押せる範囲は 64×48px、見た目のつまみはその中に描く。状態は文字(device__value)でも出す */
 .power {
 	position: relative;
 	flex-shrink: 0;
@@ -397,7 +400,7 @@ input:focus-visible {
 	width: 56px;
 	height: 32px;
 	border-radius: 16px;
-	background: #6b727d;
+	background: rgba(255, 255, 255, 0.28);
 }
 
 .power::after {
@@ -410,11 +413,11 @@ input:focus-visible {
 }
 
 .power[aria-pressed="true"]::before {
-	background: var(--accent);
+	background: #0c1a20;
 }
 
 .power[aria-pressed="true"]::after {
-	background: var(--accent-ink);
+	background: var(--hue);
 	transform: translateX(24px);
 }
 
@@ -431,7 +434,6 @@ input:focus-visible {
 	gap: 2px;
 	min-height: 104px;
 	padding: 14px 4px 12px;
-	border: 1px solid var(--line);
 	background: var(--surface);
 }
 
@@ -441,7 +443,6 @@ input:focus-visible {
 
 .scene-button svg {
 	margin-bottom: 6px;
-	color: var(--accent);
 }
 
 .scene-button__name {

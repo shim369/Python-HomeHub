@@ -39,7 +39,7 @@ test("IT-SCN-004 カーテンが動作中なら、シーンは 409 で「寝室�
 });
 
 test("IT-SCN-005 「すべて」でシーン画面を開き、決定で確認ダイアログを出す", async ({ page }) => {
-	await press(page, "ArrowLeft", "ArrowDown", "Enter");
+	await press(page, "ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight", "Enter");
 	await expect(page.locator("#screen-scenes")).toBeVisible();
 	await expect(page.locator("#screen-scenes .list-item")).toHaveCount(3);
 	expect(await focused(page)).toBe("good-night");

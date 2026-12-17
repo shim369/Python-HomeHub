@@ -61,25 +61,43 @@ describe("家電カード", () => {
 		expect(ids).toEqual(["light-living", "ac-living", "curtain-bedroom", "doorbell-living"]);
 	});
 
-	it("エアコン:部屋名とモード、設定温度、室温", () => {
-		const c = card("ac-living");
-		expect(c.querySelector(".card__room").textContent).toBe("リビング · 冷房");
-		expect(c.querySelector(".metric__value").textContent).toBe("26.0°");
-		expect(c.querySelector(".aside-chip").textContent).toBe("室温 27.5°");
-		expect(c.getAttribute("aria-label")).toBe("リビングのエアコン OFF 冷房 設定26.0度 室温27.5度");
+	const read = (c) => ["room", "name", "number", "unit", "note"].map((k) => c.querySelector(".card__" + k).textContent);
+
+	it("部屋・名前(部屋名は省く)・大きな値・説明", () => {
+		expect(read(card("light-living"))).toEqual(["リビング", "照明", "オフ", "", "明るさ 100%"]);
+		expect(read(card("ac-living"))).toEqual(["リビング", "エアコン", "オフ", "", "室温 27.5°"]);
+		expect(read(card("curtain-bedroom"))).toEqual(["寝室", "カーテン", "100", "%", "開き具合"]);
+		expect(read(card("doorbell-living"))).toEqual(["リビング", "ドアホン", "待機中", "", "まだ鳴っていません"]);
+		expect(card("ac-living").getAttribute("aria-label")).toBe("リビングのエアコン OFF 冷房 設定26.0度 室温27.5度");
 	});
 
-	it("照明・カーテン:値とバー", () => {
-		expect(card("light-living").querySelector(".metric__value").textContent).toBe("100%");
-		expect(card("curtain-bedroom").classList.contains("card--power")).toBe(true);
-		expect(card("curtain-bedroom").querySelector(".bar__fill").style.getPropertyValue("--value")).toBe("1");
+	it("稼働中のカード:値・目盛り・絵に渡す割合", () => {
+		updateCard(card("ac-living"), device("ac-living", { state: { power: true, mode: "heat", target_temp: 23 } }), "リビング");
+		const c = card("ac-living");
+		expect(read(c)).toEqual(["リビング", "エアコン", "23.0", "°", "暖房  室温 27.5°"]);
+		expect(c.classList.contains("is-on")).toBe(true);
+		expect(c.classList.contains("is-heat")).toBe(true);
+		expect(c.style.getPropertyValue("--level")).toBe("0.5"); // 16〜30℃ の真ん中
+		const ticks = Array.from(c.querySelectorAll(".scale__ticks span"));
+		expect(ticks).toHaveLength(29); // 0.5℃ ごと
+		expect(ticks.findIndex((t) => t.classList.contains("is-current"))).toBe(14);
+		expect(c.querySelector(".scale").textContent).toBe("1630");
+	});
+
+	it("家電の種類ごとの絵を出す。知らない種類でもカードは出す", () => {
+		expect(card("light-living").querySelector(".lamp")).not.toBeNull();
+		expect(card("ac-living").querySelector(".ac-unit")).not.toBeNull();
+		expect(card("curtain-bedroom").querySelectorAll(".drape")).toHaveLength(2);
+		expect(card("doorbell-living").querySelector(".doorphone")).not.toBeNull();
+		renderCards(document, [Object.assign(device("light-living"), { id: "x", type: "fan", name: "扇風機" })], ROOMS);
+		expect(read(card("x"))).toEqual(["リビング", "扇風機", "—", "", ""]);
 	});
 
 	it("オフラインの家電はグレー表示で、カードはフォーカスできるまま(8.1)", () => {
 		updateCard(card("light-living"), device("light-living", { online: false }), "リビング");
 		const c = card("light-living");
 		expect(c.classList.contains("is-offline")).toBe(true);
-		expect(c.querySelector(".pill").textContent).toBe("オフライン");
+		expect(c.querySelector(".card__number").textContent).toBe("オフライン");
 		expect(c.hidden).toBe(false);
 	});
 
@@ -94,7 +112,7 @@ describe("家電カード", () => {
 		renderCards(document, [device("ac-living", { state: { power: true } })].concat(devices().filter((d) => d.id !== "ac-living")), ROOMS);
 		expect(card("ac-living")).toBe(before);
 		expect(before.classList.contains("is-focused")).toBe(true);
-		expect(before.classList.contains("card--power")).toBe(true);
+		expect(before.classList.contains("is-on")).toBe(true);
 		// API の並び順に並べ直す
 		expect(document.querySelector("#device-cards .card").getAttribute("data-id")).toBe("ac-living");
 	});
@@ -183,6 +201,7 @@ describe("天気・時計・稼働中の台数・未読数", () => {
 		expect(document.getElementById("w-temp").textContent).toBe("—");
 		expect(document.getElementById("w-cond").textContent).toBe("天気を取得できません");
 		expect(document.getElementById("w-sub").hidden).toBe(true);
+		expect(document.getElementById("w-when").hidden).toBe(true);
 	});
 
 	it.each([

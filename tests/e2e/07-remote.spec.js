@@ -39,7 +39,7 @@ test("IT-RMT-002 スマホで照明を ON にすると、TV のカードも ON �
 	await openTv(page);
 	const phone = await openPhone(browser, baseURL);
 	await phone.getByRole("button", { name: "リビングの照明の電源" }).tap();
-	await expect(page.locator('.card[data-id="light-living"]')).toHaveClass(/card--power/);
+	await expect(page.locator('.card[data-id="light-living"]')).toHaveClass(/is-on/);
 });
 
 test("IT-RMT-003 TV で操作すると、スマホの表示も変わる", async ({ browser, page, baseURL }) => {

@@ -66,7 +66,7 @@ describe("読み込み", () => {
 		ctx = await start(fakeApi());
 	});
 
-	it("部屋・家電・シーン・未読数・天気・時計を描き、家電カードの左上にフォーカスを当てる", () => {
+	it("部屋・家電・シーン・未読数・天気・時計を描き、家電カードの左端にフォーカスを当てる", () => {
 		expect(document.querySelectorAll("#device-cards .card")).toHaveLength(4);
 		expect(document.querySelectorAll("#room-tabs .tab")).toHaveLength(3);
 		expect(document.querySelectorAll("#scenes .scene")).toHaveLength(4);
@@ -74,7 +74,7 @@ describe("読み込み", () => {
 		expect(document.getElementById("w-temp").textContent).toBe("12°");
 		expect(document.getElementById("clock").textContent).toBe("09:00");
 		expect(document.getElementById("active").textContent).toBe("1");
-		expect(focusedName(ctx.home)).toBe("リビングの照明");
+		expect(focusedName(ctx.home)).toBe("照明");
 		expect(document.querySelector(".hint__action").textContent).toBe("リビングの照明を操作する");
 	});
 
@@ -99,9 +99,9 @@ describe("SSE で届いた変化(7.3)", () => {
 		api.handlers.device_state({ id: "ac-living", state: { power: true, target_temp: 25.5 }, updated_at: "T" });
 		expect(card("ac-living")).toBe(focused);
 		expect(focused.classList.contains("is-focused")).toBe(true);
-		expect(focused.classList.contains("card--power")).toBe(true);
-		expect(focused.querySelector(".metric__value").textContent).toBe("25.5°");
-		expect(focusedName(ctx.home)).toBe("リビングのエアコン");
+		expect(focused.classList.contains("is-on")).toBe(true);
+		expect(focused.querySelector(".card__value").textContent).toBe("25.5°");
+		expect(focusedName(ctx.home)).toBe("エアコン");
 		expect(document.getElementById("active").textContent).toBe("2");
 	});
 
@@ -113,7 +113,7 @@ describe("SSE で届いた変化(7.3)", () => {
 	it("resync:全家電を取り直して描き直す", async () => {
 		api.getDevices.mockResolvedValueOnce(devices().map((d) => (d.id === "light-living" ? Object.assign(d, { state: { power: true, brightness: 60 } }) : d)));
 		await api.handlers.resync();
-		expect(card("light-living").querySelector(".metric__value").textContent).toBe("60%");
+		expect(card("light-living").querySelector(".card__value").textContent).toBe("60%");
 	});
 
 	it("接続の状態を操作ガイドの右端に出す(3.3)", () => {

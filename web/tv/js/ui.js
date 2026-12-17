@@ -6,12 +6,9 @@
  */
 
 import { append, clear, el, errorMessage } from "../../shared/js/dom.js";
-import { ICONS, icon } from "../../shared/js/looks.js";
+import { AIRCON_MODES, ICONS, icon } from "../../shared/js/looks.js";
 
-export { append, clear, el, errorMessage, ICONS, icon };
-
-/** エアコンのモード(7.1)の表示名 */
-export var AIRCON_MODES = { cool: "冷房", heat: "暖房", dry: "除湿", auto: "自動" };
+export { AIRCON_MODES, append, clear, el, errorMessage, ICONS, icon };
 
 /** 小数1桁(26.0) */
 export function fmt1(n) {

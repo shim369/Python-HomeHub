@@ -7,27 +7,26 @@ test.beforeEach(async ({ page, request }) => {
 	await openTv(page);
 });
 
-test("IT-HOME-001 開いた直後は家電カードの左上にフォーカスがある", async ({ page }) => {
+test("IT-HOME-001 開いた直後は家電カードの左端にフォーカスがある", async ({ page }) => {
 	expect(await focused(page)).toBe("light-living");
 });
 
-test("IT-HOME-002 家電カードの1行目から↑で、部屋タブの選択中の部屋に移る", async ({ page }) => {
+test("IT-HOME-002 家電カードから↑で、部屋タブの選択中の部屋に移る", async ({ page }) => {
 	await press(page, "ArrowUp");
 	expect(await focused(page)).toBe("tab:all");
 });
 
-test("IT-HOME-003 部屋タブの右端から→で通知・設定ボタンに移り、右端では動かない", async ({ page }) => {
-	await press(page, "ArrowUp", "ArrowRight", "ArrowRight");
-	expect(await focused(page)).toBe("tab:bedroom");
-	await press(page, "ArrowRight");
+test("IT-HOME-003 部屋タブから↑で通知・設定ボタンに移り、右端では動かない", async ({ page }) => {
+	await press(page, "ArrowUp", "ArrowUp");
 	expect(await focused(page)).toBe("通知");
 	await press(page, "ArrowRight", "ArrowRight");
 	expect(await focused(page)).toBe("設定");
 });
 
-test("IT-HOME-004 通知ボタンから←で、最後に選んでいた部屋タブに戻る", async ({ page }) => {
-	await press(page, "ArrowUp", "ArrowRight", "ArrowRight", "ArrowRight");
-	await press(page, "ArrowLeft");
+test("IT-HOME-004 通知ボタンから↓で、最後に選んでいた部屋タブに戻る", async ({ page }) => {
+	await press(page, "ArrowUp", "ArrowRight", "ArrowRight", "ArrowUp");
+	expect(await focused(page)).toBe("通知");
+	await press(page, "ArrowDown");
 	expect(await focused(page)).toBe("tab:bedroom");
 });
 
@@ -38,30 +37,35 @@ test("IT-HOME-005 部屋タブの決定で、下のカードがその部屋の�
 	expect(await focused(page)).toBe("light-living");
 });
 
-test("IT-HOME-006 家電カードの1列目から←で、シーンの右の列の上(外出)に移る", async ({ page }) => {
-	await press(page, "ArrowLeft");
-	expect(await focused(page)).toBe("scene:away");
-});
-
-test("IT-HOME-007 シーンの右の列から→で、家電カードの最後に選んでいた要素に戻る", async ({ page }) => {
-	await press(page, "ArrowDown", "ArrowLeft", "ArrowRight");
-	expect(await focused(page)).toBe("curtain-bedroom");
-});
-
-test("IT-HOME-008 同じ列の下にカードがなければ、左側の一番近いカードに移る:リビングの3枚で、エアコンから↓でドアホン、↑で照明", async ({ page }) => {
-	await press(page, "ArrowUp", "ArrowRight", "Enter", "ArrowDown", "ArrowRight", "ArrowDown");
-	expect(await focused(page)).toBe("doorbell-living");
-	await press(page, "ArrowUp");
-	expect(await focused(page)).toBe("light-living");
-});
-
-test("IT-HOME-009 端では動かない(最終行の↓、2列目の→、シーンの上の行の↑・左の列の←)", async ({ page }) => {
-	await press(page, "ArrowRight", "ArrowRight");
-	expect(await focused(page)).toBe("ac-living");
-	await press(page, "ArrowDown", "ArrowDown");
-	expect(await focused(page)).toBe("doorbell-living");
-	await press(page, "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowLeft");
+test("IT-HOME-006 家電カードから↓で、シーンの左端(おやすみ)に移る", async ({ page }) => {
+	await press(page, "ArrowDown");
 	expect(await focused(page)).toBe("scene:good-night");
+});
+
+test("IT-HOME-007 シーンから↑で、家電カードの最後に選んでいた要素に戻る", async ({ page }) => {
+	await press(page, "ArrowRight", "ArrowDown", "ArrowRight", "ArrowUp");
+	expect(await focused(page)).toBe("ac-living");
+});
+
+test("IT-HOME-008 選んだカードだけが横に広がり、シーンに移っても広がったまま(3.3)", async ({ page }) => {
+	await press(page, "ArrowRight", "ArrowDown");
+	await page.waitForTimeout(600); // 広がり終わるまで
+	const widths = await page.locator("#device-cards .card").evaluateAll((list) => list.map((c) => Math.round(c.offsetWidth)));
+	expect(widths[1]).toBeGreaterThan(widths[0] * 2);
+	expect(new Set([widths[0], widths[2], widths[3]]).size).toBe(1);
+});
+
+test("IT-HOME-009 端では動かない(家電カードの←→、シーンの↓・←→、通知・設定の↑)", async ({ page }) => {
+	await press(page, "ArrowLeft");
+	expect(await focused(page)).toBe("light-living");
+	await press(page, "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
+	expect(await focused(page)).toBe("doorbell-living");
+	await press(page, "ArrowDown", "ArrowDown", "ArrowLeft");
+	expect(await focused(page)).toBe("scene:good-night");
+	await press(page, "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
+	expect(await focused(page)).toBe("scene:all");
+	await press(page, "ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp");
+	expect(await focused(page)).toBe("通知");
 });
 
 test("IT-HOME-010 家電操作画面から戻ると、移る前のカードにフォーカスが戻る(4.2 の5)", async ({ page }) => {
@@ -73,7 +77,7 @@ test("IT-HOME-010 家電操作画面から戻ると、移る前のカードに�
 });
 
 test("IT-HOME-011 操作ガイドの「OK」の説明が、フォーカス中の要素に合わせて変わる(3.3)", async ({ page }) => {
-	await press(page, "ArrowLeft");
+	await press(page, "ArrowDown", "ArrowRight");
 	await expect(page.locator(".hint__action")).toHaveText("「外出」を実行する");
 });
 

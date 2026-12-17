@@ -15,8 +15,8 @@
 	align-items: center;
 	justify-content: center;
 	padding: 0 24px;
-	background: #0b0d11;
-	color: #f4f1ea;
+	background: #0b1c23;
+	color: #f2f6f6;
 	font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
 	text-align: center;
 }
@@ -31,7 +31,7 @@
 	height: 72px;
 	height: max(72px, 13vmin);
 	fill: none;
-	stroke: #ffb547;
+	stroke: #f4b95c;
 	stroke-width: 1.5;
 	stroke-linecap: round;
 	stroke-linejoin: round;
@@ -39,7 +39,7 @@
 
 /* 窓の明かりがゆっくり点いたり消えたりする */
 .loading__window {
-	fill: #ffb547;
+	fill: #f4b95c;
 	stroke: none;
 	animation: loading-glow 1.6s ease-in-out infinite alternate;
 }
@@ -54,7 +54,7 @@
 /* 20秒たっても終わらないとき。JavaScript が動かないブラウザでも出るように、CSS だけで出す */
 .loading__slow {
 	margin: 12px 0 0;
-	color: #a9afb8;
+	color: #b7c5c9;
 	font-size: 14px;
 	font-size: max(14px, 2.2vmin);
 	opacity: 0;

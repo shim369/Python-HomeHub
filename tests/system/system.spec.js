@@ -51,7 +51,7 @@ test("ST-001 Oracle 構成で一通り操作できる(家電・シーン・通�
 	await expect(button).toBeVisible();
 	const pressed = await button.getAttribute("aria-pressed");
 	await button.tap();
-	const expected = pressed === "true" ? /card--idle/ : /card--power/;
+	const expected = pressed === "true" ? /^(?!.*is-on)/ : /is-on/;
 	await expect(page.locator('.card[data-id="light-living"]')).toHaveClass(expected);
 	await context.close();
 });

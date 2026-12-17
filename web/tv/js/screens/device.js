@@ -15,6 +15,8 @@
 
 import { AIRCON_MODES, append, button, clear, dateTime, el, fmt1, icon, showToast, toastError } from "../ui.js";
 import { createScreen } from "./base.js";
+import { createArt } from "../../../shared/js/art.js";
+import { viewOf } from "../../../shared/js/looks.js";
 import { statusOf } from "./home-render.js";
 
 /** 続けて操作したとき、まとめて送るまでの待ち時間(3.4「連打は0.5秒まとめて送信」) */
@@ -286,6 +288,20 @@ export function createDeviceScreen(doc, deps) {
 		]);
 	}
 
+	/** 右側の大きな絵。描き直しで動きが途切れないよう、同じ家電なら使い回す */
+	function updateArt(d, st) {
+		if (!art || art.getAttribute("data-id") !== d.id) {
+			art = append(el(doc, "div", "device-art hue-" + d.type), [createArt(doc, d.type)]);
+			art.setAttribute("data-id", d.id);
+		}
+		art.classList.toggle("is-on", st.mode === "power");
+		art.classList.toggle("is-offline", st.offline);
+		art.classList.toggle("is-heat", d.type === "aircon" && d.state.mode === "heat");
+		art.style.setProperty("--level", String(viewOf(d).level));
+		return art;
+	}
+
+	var art = null;
 	var COLUMNS = { light: 1, aircon: 4, curtain: 3, doorbell: 1 };
 
 	var screen = createScreen(doc, root, {
@@ -357,7 +373,7 @@ export function createDeviceScreen(doc, deps) {
 			} else if (d.type === "doorbell") {
 				renderDoorbell(s, d, body);
 			}
-			append(root, [header, body]);
+			append(root, [header, body, updateArt(d, st)]);
 		},
 	});
 

@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../web/shared/js/api.js";
 import { createStore } from "../../web/shared/js/store.js";
-import { createDevicesPanel, statusText } from "../../web/remote/js/devices.js";
+import { viewOf } from "../../web/shared/js/looks.js";
+import { createDevicesPanel } from "../../web/remote/js/devices.js";
 import { createPairScreen, createTokenStore, pairErrorMessage, TOKEN_KEY } from "../../web/remote/js/pair.js";
 import { createBanner, createMessage, feedback, MESSAGE_MS, RETRY_INTERVAL_MS } from "../../web/remote/js/ui.js";
 import { devices, ROOMS, SCENES } from "./fixtures.js";
@@ -227,14 +228,15 @@ describe("SC-09 家電とシーン", () => {
 		const { root } = setup();
 		const power = root.querySelector(".power");
 		const row = power.closest(".device");
-		expect(row.querySelector(".level").hidden).toBe(true);
+		expect(row.querySelector(".device__name").textContent).toBe("照明"); // 部屋名は見出しにあるので省く
+		expect(row.querySelector(".device__value").textContent).toBe("オフ");
 		store.applyDeviceState({ id: "light-living", state: { power: true, brightness: 30 } });
 		expect(root.querySelector(".power")).toBe(power);
 		expect(power.getAttribute("aria-pressed")).toBe("true");
-		expect(row.classList.contains("is-active")).toBe(true);
-		expect(row.querySelector(".device__status").textContent).toBe("ON · 明るさ 30%");
-		expect(row.querySelector(".level").hidden).toBe(false);
-		expect(row.querySelector(".level__fill").style.getPropertyValue("--value")).toBe("0.3");
+		expect(row.classList.contains("is-on")).toBe(true);
+		expect(row.querySelector(".device__value").textContent).toBe("30%");
+		expect(row.style.getPropertyValue("--level")).toBe("0.3"); // 絵の明るさ
+		expect(row.querySelector(".lamp")).not.toBeNull();
 	});
 
 	it("稼働中の台数を上に出し、状態が変わったら数え直す", () => {
@@ -256,13 +258,18 @@ describe("SC-09 家電とシーン", () => {
 		expect(root.querySelector(".panel--scenes")).toBeNull();
 	});
 
-	it("状態を短い文字にする", () => {
-		const list = devices();
-		expect(list.map(statusText)).toEqual(["OFF", "OFF · 室温 27.5℃", "開き具合 100%", "待機中"]);
-		expect(statusText({ type: "light", online: true, state: { power: true, brightness: 30 } })).toBe("ON · 明るさ 30%");
-		expect(statusText({ type: "aircon", online: true, state: { power: true, target_temp: 26 } })).toBe("ON · 26.0℃");
-		expect(statusText({ type: "curtain", online: true, state: { moving: true } })).toBe("動作中");
-		expect(statusText({ type: "light", online: false, state: {} })).toBe("接続できません");
+	it("カードに出す値と説明(TV と共通)", () => {
+		const text = (d) => {
+			const v = viewOf(d);
+			return [v.value + v.unit, v.label + v.note];
+		};
+		expect(devices().map(text)).toEqual([["オフ", "明るさ 100%"], ["オフ", "室温 27.5°"], ["100%", "開き具合"], ["待機中", "まだ鳴っていません"]]);
+		expect(text({ type: "light", online: true, state: { power: true, brightness: 30 } })).toEqual(["30%", "明るさ"]);
+		expect(text({ type: "aircon", online: true, state: { power: true, mode: "cool", target_temp: 26, current_temp: 27 } })).toEqual(["26.0°", "冷房  室温 27.0°"]);
+		expect(text({ type: "curtain", online: true, state: { moving: true, position: 40 } })).toEqual(["40%", "動作中"]);
+		expect(text({ type: "curtain", online: true, state: { moving: false, position: 0 } })).toEqual(["閉", "閉まっています"]);
+		expect(text({ type: "doorbell", online: true, state: { last_ring_at: "2026-11-24T09:05:00+09:00" } })).toEqual(["待機中", "最後の呼び出し 11月24日 09:05"]);
+		expect(text({ type: "light", online: false, state: {} })).toEqual(["オフライン", "接続できません"]);
 	});
 });
 
