@@ -15,6 +15,9 @@ export var POLLING_INTERVAL_MS = 5000;
 /** 取り直し何回ごとに SSE をつなぎ直すか(5秒×6=30秒。7.3) */
 export var RECONNECT_TICKS = 6;
 
+/** 何も届かないまま、この時間がたった SSE は切れたとみなす(7.3。サーバは15秒ごとに ping を送る) */
+export var SILENCE_MS = 40 * 1000;
+
 /** EventSource.CLOSED。ブラウザが自動の再接続をやめた状態 */
 var ES_CLOSED = 2;
 
@@ -44,6 +47,7 @@ export class ApiError extends Error {
  * @param {function} [options.fetch] fetch の代わり(テスト用)
  * @param {function} [options.EventSource] EventSource の代わり(テスト用)。null なら SSE を使わない
  * @param {object} [options.timers] setInterval・clearInterval の代わり(テスト用)
+ * @param {function(): number} [options.now] 今の時刻(ミリ秒。テスト用)
  * @param {string} [options.base] API の場所
  * @param {function(): (string|null)} [options.getToken] ペアリングのトークン(スマホ。5.4)
  * @param {function(ApiError)} [options.onUnauthorized] 401 が返ったとき(接続が解除された。8.1)
@@ -53,6 +57,7 @@ export function createApi(options) {
 	var fetchFn = opts.fetch || window.fetch.bind(window);
 	var EventSourceClass = "EventSource" in opts ? opts.EventSource : window.EventSource;
 	var timers = opts.timers || window;
+	var now = opts.now || Date.now;
 	var base = opts.base || API_BASE;
 
 	function token() {
@@ -107,6 +112,8 @@ export function createApi(options) {
 	function openEvents(handlers) {
 		var source = null;
 		var pollTimer = null;
+		var watchTimer = null;
+		var lastSeen = 0; // 最後に何かが届いた時刻
 		var ticks = 0;
 		var disconnected = false;
 
@@ -138,19 +145,46 @@ export function createApi(options) {
 			}, POLLING_INTERVAL_MS);
 		}
 
+		/**
+		 * 何も届かない状態が続いたら、つなぎ直す。Wi-Fi が急に切れたときなど、ブラウザが切断に
+		 * 気づかないことがあるため(7.3)
+		 */
+		function watch() {
+			if (source.readyState === ES_CLOSED || now() - lastSeen < SILENCE_MS) {
+				return;
+			}
+			disconnected = true;
+			startPolling();
+			connect();
+			if (handlers.error) {
+				handlers.error();
+			}
+		}
+
+		function seen() {
+			lastSeen = now();
+		}
+
 		function connect() {
+			if (source) {
+				source.close(); // 前の接続を残さない
+			}
+			seen();
 			// SSE はヘッダーを付けられないので、トークンはクエリで渡す(5.4)
 			var t = token();
 			var es = new EventSourceClass(base + "/events" + (t ? "?token=" + encodeURIComponent(t) : ""));
 			source = es;
 			EVENT_TYPES.forEach(function (type) {
 				es.addEventListener(type, function (event) {
+					seen();
 					if (handlers[type]) {
 						handlers[type](JSON.parse(event.data));
 					}
 				});
 			});
+			es.addEventListener("ping", seen);
 			es.addEventListener("open", function () {
+				seen();
 				stopPolling();
 				// 切れたあとの再接続では、その間の変化を取りこぼしているので取り直す(7.3)
 				if (disconnected) {
@@ -175,12 +209,16 @@ export function createApi(options) {
 
 		if (EventSourceClass) {
 			connect();
+			watchTimer = timers.setInterval(watch, POLLING_INTERVAL_MS);
 		} else {
 			startPolling();
 		}
 		return {
 			close: function () {
 				stopPolling();
+				if (watchTimer !== null) {
+					timers.clearInterval(watchTimer);
+				}
 				if (source) {
 					source.close();
 				}

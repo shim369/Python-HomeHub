@@ -91,7 +91,7 @@ def test_event_stream_sends_events_pings_and_unsubscribes():
         assert broker.subscriber_count == 1
         broker.publish("scene_done", {"scene_id": "movie"})
         assert await anext(stream) == 'event: scene_done\ndata: {"scene_id":"movie"}\n\n'
-        assert await anext(stream) == ": ping\n\n"
+        assert await anext(stream) == "event: ping\ndata: {}\n\n"
         state["disconnected"] = True
         with pytest.raises(StopAsyncIteration):
             await anext(stream)

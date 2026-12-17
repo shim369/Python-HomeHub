@@ -12,7 +12,7 @@ export async function reset(request) {
 export async function openTv(page) {
 	await page.goto("/tv/");
 	await expect(page.locator(".main .card.is-focused")).toHaveCount(1);
-	await expect(page.locator("#conn-text")).toContainText("接続中");
+	await expect(page.locator("#conn-text")).toContainText("接続済み");
 }
 
 /** リモコンのキーを順に押す(矢印・Enter・Escape・r g y b) */

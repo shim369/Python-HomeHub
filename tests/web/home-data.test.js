@@ -121,7 +121,7 @@ describe("SSE で届いた変化(7.3)", () => {
 		expect(document.getElementById("conn-text").textContent).toBe("· サーバに再接続しています");
 		expect(document.getElementById("conn-dot").classList.contains("dot--off")).toBe(true);
 		api.handlers.open();
-		expect(document.getElementById("conn-text").textContent).toBe("· サーバに接続中");
+		expect(document.getElementById("conn-text").textContent).toBe("· サーバに接続済み");
 		expect(document.getElementById("conn-dot").classList.contains("dot--off")).toBe(false);
 	});
 });

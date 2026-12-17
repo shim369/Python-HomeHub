@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { API_BASE, ApiError, createApi, POLLING_INTERVAL_MS, RECONNECT_TICKS } from "../../web/shared/js/api.js";
+import { API_BASE, ApiError, createApi, POLLING_INTERVAL_MS, RECONNECT_TICKS, SILENCE_MS } from "../../web/shared/js/api.js";
 
 /** fetch の代わり。呼ばれた URL と内容を記録し、決めたレスポンスを返す */
 function fakeFetch(status, body) {
@@ -172,32 +172,75 @@ describe("SSE(API-12・7.3)", () => {
 		expect(timers.clearInterval).toHaveBeenCalledWith(7);
 	});
 
+	/** 登録した setInterval を、順に呼べるようにする */
+	function intervals() {
+		const list = [];
+		return {
+			list,
+			setInterval: (fn, ms) => list.push({ fn, ms, on: true }),
+			clearInterval: (id) => (list[id - 1].on = false),
+			tick: () => list.filter((t) => t.on).forEach((t) => t.fn()),
+			active: () => list.filter((t) => t.on).length,
+		};
+	}
+
 	it("サーバに断られたら、5秒ごとに取り直しながら30秒ごとにつなぎ直す。つながったら取り直しをやめる(7.3)", () => {
-		const timers = { setInterval: vi.fn(() => 7), clearInterval: vi.fn() };
+		const timers = intervals();
 		const resync = vi.fn();
-		const conn = createApi({ fetch: vi.fn(), EventSource: FakeEventSource, timers }).openEvents({ resync });
+		const conn = createApi({ fetch: vi.fn(), EventSource: FakeEventSource, timers, now: () => 0 }).openEvents({ resync });
 		const first = FakeEventSource.last;
 		first.readyState = 0; // 切れただけなら、ブラウザの自動再接続に任せる
 		first.emit("error");
-		expect(timers.setInterval).not.toHaveBeenCalled();
+		expect(timers.active()).toBe(1); // 見張りだけ
 		first.readyState = 2;
 		first.emit("error");
-		expect(timers.setInterval).toHaveBeenCalledWith(expect.any(Function), POLLING_INTERVAL_MS);
-		const tick = timers.setInterval.mock.calls[0][0];
+		expect(timers.active()).toBe(2);
+		expect(timers.list[1].ms).toBe(POLLING_INTERVAL_MS);
 		for (let i = 0; i < RECONNECT_TICKS - 1; i++) {
-			tick();
+			timers.tick();
 		}
 		expect(resync).toHaveBeenCalledTimes(RECONNECT_TICKS - 1);
 		expect(FakeEventSource.last).toBe(first);
-		tick();
+		timers.tick();
 		const second = FakeEventSource.last;
 		expect(second).not.toBe(first);
 		second.readyState = 2; // また断られても、タイマーは増やさない
 		second.emit("error");
-		expect(timers.setInterval).toHaveBeenCalledTimes(1);
+		expect(timers.active()).toBe(2);
+		second.readyState = 1;
 		second.emit("open");
-		expect(timers.clearInterval).toHaveBeenCalledWith(7);
+		expect(timers.active()).toBe(1);
 		conn.close();
 		expect(second.closed).toBe(true);
+		expect(timers.active()).toBe(0);
+	});
+
+	it("40秒何も届かなければ、切れたとみなしてつなぎ直す。ping が届いていれば何もしない(7.3)", () => {
+		const timers = intervals();
+		let time = 0;
+		const log = [];
+		createApi({ fetch: vi.fn(), EventSource: FakeEventSource, timers, now: () => time }).openEvents({
+			resync: () => log.push("resync"),
+			open: () => log.push("open"),
+			error: () => log.push("error"),
+		});
+		const first = FakeEventSource.last;
+		first.readyState = 1;
+		first.emit("open");
+		time = SILENCE_MS - 1;
+		first.emit("ping", {});
+		time += SILENCE_MS - 1;
+		timers.tick();
+		expect(FakeEventSource.last).toBe(first);
+		time += 1;
+		timers.tick();
+		const second = FakeEventSource.last;
+		expect(second).not.toBe(first);
+		expect(first.closed).toBe(true);
+		expect(log).toEqual(["open", "error"]);
+		second.readyState = 1;
+		second.emit("open");
+		expect(log).toEqual(["open", "error", "resync", "open"]);
+		expect(timers.active()).toBe(1);
 	});
 });

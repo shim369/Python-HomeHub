@@ -99,8 +99,9 @@ class EventBroker:
                 logger.warning("subscriber queue is full; event dropped")
 
 
-# 接続を保つためのコメント行を送る間隔(設計書にない実装上の値)
+# つながっていることを知らせる ping を送る間隔(7.3)。画面は40秒何も届かなければ切れたとみなす
 PING_INTERVAL_SEC = 15.0
+PING_MESSAGE = "event: ping\ndata: {}\n\n"
 
 
 # イベントが届かないまま、この時間がたった接続は切る(SEC-13)
@@ -130,6 +131,6 @@ async def event_stream(
             except TimeoutError:
                 if monotonic() - last_event >= idle_timeout:
                     break
-                yield ": ping\n\n"
+                yield PING_MESSAGE
     finally:
         broker.unsubscribe(queue)

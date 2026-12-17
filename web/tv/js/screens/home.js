@@ -294,7 +294,7 @@ export async function startHomeData(doc, screen, api, store, options) {
 			connDot.classList.toggle("dot--off", !connected);
 		}
 		if (connText) {
-			connText.textContent = connected ? "· サーバに接続中" : "· サーバに再接続しています";
+			connText.textContent = connected ? "· サーバに接続済み" : "· サーバに再接続しています";
 		}
 	}
 
