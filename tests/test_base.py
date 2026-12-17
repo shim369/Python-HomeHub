@@ -62,6 +62,18 @@ def test_tv_page_is_served():
         assert client.get(path).status_code == 200
 
 
+def test_screen_files_are_always_revalidated():
+    """画面のファイルは毎回確かめさせ、変わっていなければ 304 で返す(2.3)。"""
+    client = make_client()
+    for path in ("/tv/", "/tv/js/main.js", "/remote/", "/shared/js/dom.js"):
+        res = client.get(path)
+        assert res.status_code == 200
+        assert res.headers["cache-control"] == "no-cache"
+        again = client.get(path, headers={"If-None-Match": res.headers["etag"]})
+        assert again.status_code == 304
+        assert again.headers["cache-control"] == "no-cache"
+
+
 def test_tv_fonts_are_served():
     """同梱した Web フォントが woff2 として配信される(2.2・SEC-07)。"""
     client = make_client()

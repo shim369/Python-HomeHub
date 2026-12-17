@@ -7,7 +7,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.clients.weather import WeatherClient
@@ -27,6 +27,19 @@ from app.services.pairing import PairingService
 
 API_PREFIX = "/api/v1"
 WEB_DIR = BASE_DIR / "web"
+
+
+class ScreenFiles(StaticFiles):
+    """画面のファイルの配信。使う前に毎回、新しい版がないかをブラウザに確かめさせる(2.3)。
+
+    この指定がないと、更新のあとに古い JS と新しい HTML が混ざり、画面が動かないことがある。
+    変わっていなければ 304 で済むので、送る量はほとんど増えない。
+    """
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def create_app(
@@ -103,10 +116,10 @@ def create_app(
         app.include_router(dev.router, prefix=API_PREFIX)
 
     # 画面とAPIを同じオリジンから配信する(SEC-14)
-    app.mount("/tv", StaticFiles(directory=WEB_DIR / "tv", html=True), name="tv")
-    app.mount("/remote", StaticFiles(directory=WEB_DIR / "remote", html=True), name="remote")
+    app.mount("/tv", ScreenFiles(directory=WEB_DIR / "tv", html=True), name="tv")
+    app.mount("/remote", ScreenFiles(directory=WEB_DIR / "remote", html=True), name="remote")
     # TV 画面とスマホ画面の両方で使う api.js・store.js(2.3、Issue #43)
-    app.mount("/shared", StaticFiles(directory=WEB_DIR / "shared"), name="shared")
+    app.mount("/shared", ScreenFiles(directory=WEB_DIR / "shared"), name="shared")
     return app
 
 
