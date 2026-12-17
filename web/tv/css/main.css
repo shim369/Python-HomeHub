@@ -1542,7 +1542,28 @@ svg {
 	font-size: 42px;
 }
 
-.font-large .scene__name,
+/* シーンのボタンは幅が狭いので、左右の余白を詰めて「映画モード」「消灯・空調・閉」を1行に収める */
+.font-large .scene {
+	padding: 0 16px;
+	gap: 12px;
+}
+
+.font-large .scene__name {
+	font-size: 30px;
+	white-space: nowrap;
+}
+
+.font-large .scene__desc {
+	font-size: 21px;
+}
+
+/* 入りきらない「更新」は、単語の途中で切らずに次の行へ送る */
+.font-large .weather__sub {
+	flex-wrap: wrap;
+	gap: 0 20px;
+	white-space: nowrap;
+}
+
 .font-large .list-item__title {
 	font-size: 36px;
 }
@@ -1556,8 +1577,7 @@ svg {
 .font-large .summary,
 .font-large .list-item__text,
 .font-large .control__label,
-.font-large .hintbar,
-.font-large .scene__desc {
+.font-large .hintbar {
 	font-size: 26px;
 }
 

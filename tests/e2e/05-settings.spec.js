@@ -17,6 +17,27 @@ test("IT-SET-001 黄ボタンで設定を開き、文字サイズ「大」は再
 	await expect(page.locator("html")).toHaveClass(/font-large/);
 });
 
+test("IT-SET-005 文字サイズ「大」でも、シーンのボタンから文字がはみ出さず、名前と説明が1行に収まる", async ({ page }) => {
+	await press(page, "y", "ArrowRight", "Enter", "g");
+	await expect(page.locator("html")).toHaveClass(/font-large/);
+	const result = await page.locator("#scenes .scene").evaluateAll((list) =>
+		list.map((b) => {
+			const box = b.getBoundingClientRect();
+			const lines = Array.from(b.querySelectorAll(".scene__name, .scene__desc"));
+			return {
+				text: b.textContent,
+				inside: lines.every((t) => {
+					const r = t.getBoundingClientRect();
+					return r.right <= box.right && r.bottom <= box.bottom && r.top >= box.top && t.scrollWidth <= t.clientWidth;
+				}),
+				oneLine: lines.every((t) => t.offsetHeight < parseFloat(getComputedStyle(t).fontSize) * 2),
+			};
+		}),
+	);
+	expect(result).toHaveLength(4);
+	expect(result.filter((r) => !r.inside || !r.oneLine)).toEqual([]);
+});
+
 test("IT-SET-002 ハイコントラスト・動きを減らす", async ({ page }) => {
 	await press(page, "y", "ArrowDown", "Enter", "ArrowDown", "Enter");
 	await expect(page.locator("html")).toHaveClass(/high-contrast/);
