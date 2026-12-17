@@ -104,6 +104,24 @@
 		<div class="overlay overlay--alert" id="alert" role="alertdialog" hidden><div class="alert__box"></div></div>
 		<div class="overlay overlay--offline" id="offline" role="alertdialog" hidden><div class="offline__box"></div></div>
 
+		<!-- ===== SC-11 接続コード:まだつないでいないテレビに出す(cloud モード。js/screens/connect.js) ===== -->
+		<section class="connect" id="connect" aria-label="接続" hidden>
+			<div class="connect__steps">
+				<h1 class="connect__title">このテレビをつなぐ</h1>
+				<ol class="connect__list">
+					<li>持ち主のスマホで、次の URL を開く<span class="connect__url"></span></li>
+					<li>「端末」を押して、右のコードを入れる</li>
+					<li>承認すると、この画面がホームに変わります</li>
+				</ol>
+				<p class="connect__notice" role="status" aria-live="polite"></p>
+			</div>
+			<div class="connect__box">
+				<p class="connect__label">接続コード</p>
+				<p class="connect__code num" aria-live="polite">––– –––</p>
+				<p class="connect__rest num"></p>
+			</div>
+		</section>
+
 		<!-- トースト(8.1) -->
 		<div class="toast" id="toast" role="status" aria-live="polite"></div>
 	</div>

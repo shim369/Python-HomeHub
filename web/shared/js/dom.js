@@ -34,6 +34,20 @@ export function clear(node) {
 	return node;
 }
 
+function pad2(n) {
+	return (n < 10 ? "0" : "") + n;
+}
+
+/** 「09:05」 */
+export function hhmm(date) {
+	return pad2(date.getHours()) + ":" + pad2(date.getMinutes());
+}
+
+/** 「11月24日 09:05」 */
+export function dateTime(date) {
+	return date.getMonth() + 1 + "月" + date.getDate() + "日 " + hhmm(date);
+}
+
 // ---------------------------------------------------------------- エラーの表示(8.1)
 
 /**

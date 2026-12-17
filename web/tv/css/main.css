@@ -1558,3 +1558,85 @@ svg {
 	transition: none !important;
 	animation: none !important;
 }
+
+/* ---------- SC-11 接続コード(cloud モード。5.6):全画面 ---------- */
+.connect {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 28; /* 接続エラー(30)の下 */
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 80px;
+	padding: 64px 96px;
+	background: var(--bg);
+}
+
+.connect[hidden] {
+	display: none;
+}
+
+.connect__steps {
+	flex: 1;
+	min-width: 0;
+}
+
+.connect__title {
+	margin: 0 0 40px;
+	font-size: 60px;
+	font-weight: 700;
+}
+
+.connect__list {
+	margin: 0;
+	padding-left: 1.4em;
+	font-size: 34px;
+	line-height: 1.5;
+}
+
+.connect__list li {
+	margin-bottom: 28px;
+}
+
+.connect__url {
+	display: block;
+	color: var(--accent);
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.connect__notice {
+	min-height: 2.8em;
+	margin: 12px 0 0;
+	font-size: 28px;
+	line-height: 1.4;
+	color: var(--accent);
+}
+
+.connect__box {
+	flex-shrink: 0;
+	width: 760px;
+	padding: 64px 32px;
+	border-radius: var(--r-card);
+	background: var(--surface);
+	text-align: center;
+}
+
+.connect__box p {
+	margin: 0;
+}
+
+.connect__label,
+.connect__rest {
+	font-size: 30px;
+	color: var(--text-2);
+}
+
+.connect__code {
+	font-size: 220px;
+	line-height: 1.2;
+	white-space: nowrap;
+}

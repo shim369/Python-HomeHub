@@ -5,28 +5,14 @@
  * - エラーの文言は 8.1 の表のとおり
  */
 
-import { append, clear, el, errorMessage } from "../../shared/js/dom.js";
+import { append, clear, dateTime, el, errorMessage, hhmm } from "../../shared/js/dom.js";
 import { AIRCON_MODES, ICONS, icon } from "../../shared/js/looks.js";
 
-export { AIRCON_MODES, append, clear, el, errorMessage, ICONS, icon };
+export { AIRCON_MODES, append, clear, dateTime, el, errorMessage, hhmm, ICONS, icon };
 
 /** 小数1桁(26.0) */
 export function fmt1(n) {
 	return Number(n).toFixed(1);
-}
-
-function pad2(n) {
-	return (n < 10 ? "0" : "") + n;
-}
-
-/** 「09:05」 */
-export function hhmm(date) {
-	return pad2(date.getHours()) + ":" + pad2(date.getMinutes());
-}
-
-/** 「11月24日 09:05」 */
-export function dateTime(date) {
-	return date.getMonth() + 1 + "月" + date.getDate() + "日 " + hhmm(date);
 }
 
 /** ボタンを作る。data-hint は操作ガイドの「OK ○○」 */

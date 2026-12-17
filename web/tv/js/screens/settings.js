@@ -8,7 +8,7 @@
  * 初期フォーカスは文字サイズ。
  */
 
-import { append, button, clear, el, hhmm, showToast, toastError } from "../ui.js";
+import { append, button, clear, dateTime, el, hhmm, showToast, toastError } from "../ui.js";
 import { createScreen } from "./base.js";
 
 var DEFAULT_SETTINGS = { font_size: "standard", high_contrast: false, reduce_motion: false };
@@ -32,6 +32,8 @@ export function applySettings(doc, settings) {
  * @param {object} deps.api
  * @param {object} deps.dialog screens/dialog.js
  * @param {object} deps.router
+ * @param {function(): object} [deps.getClient] cloud モードなら、このテレビの接続(API-25 の client)
+ * @param {function()} [deps.onLogout] このテレビの接続を解除したとき
  * @param {object} [deps.timers] setInterval・clearInterval の代わり(テスト用)
  * @param {function(): number} [deps.now] 現在時刻(ms。テスト用)
  */
@@ -155,6 +157,19 @@ export function createSettingsScreen(doc, deps) {
 			});
 	}
 
+	/** cloud モード:このテレビの接続を解除する(5.6) */
+	function logout() {
+		deps.dialog
+			.confirm({ title: "このテレビの接続を解除しますか", lines: ["もう一度使うには、持ち主のスマホでの承認が必要です"], yesLabel: "解除する", yesHint: "接続を解除する" })
+			.then(function (ok) {
+				if (ok) {
+					api.logout().then(deps.onLogout, function (err) {
+						toastError(doc, err);
+					});
+				}
+			});
+	}
+
 	function row(s, key, label, value, hint, span, onEnter, pressed) {
 		var b = button(doc, "control setting" + (pressed ? " is-on" : ""), null, hint);
 		b.setAttribute("data-key", key);
@@ -187,7 +202,8 @@ export function createSettingsScreen(doc, deps) {
 					screen.rerender();
 				}, function () {});
 			}
-			if (clients === null) {
+			var self = deps.getClient ? deps.getClient() : null;
+			if (clients === null && !self) {
 				loadClients();
 			}
 			clear(root);
@@ -206,9 +222,19 @@ export function createSettingsScreen(doc, deps) {
 				row(s, "motion", "動きを減らす", settings.reduce_motion ? "ON" : "OFF", "動きを減らすを切り替える", 2, function () {
 					update({ reduce_motion: !settings.reduce_motion });
 				}, settings.reduce_motion),
-				el(doc, "h2", "settings__heading", "スマホ"),
-				row(s, "pair", "スマホを接続", pin ? "PIN を表示中" : null, "PIN を表示する", 2, issuePin),
 			]);
+			if (self) {
+				// cloud モード。端末の追加と一覧は、持ち主のスマホで行う(SC-13)
+				append(grid, [
+					el(doc, "h2", "settings__heading", "このテレビ"),
+					row(s, "logout", "接続を解除", self.expires_at ? dateTime(new Date(self.expires_at)) + " まで" : "解除するまで", "このテレビの接続を解除する", 2, logout),
+				]);
+			} else {
+				append(grid, [
+					el(doc, "h2", "settings__heading", "スマホ"),
+					row(s, "pair", "スマホを接続", pin ? "PIN を表示中" : null, "PIN を表示する", 2, issuePin),
+				]);
+			}
 			var side = el(doc, "div", "settings-side");
 			if (pin) {
 				side.appendChild(
@@ -220,9 +246,11 @@ export function createSettingsScreen(doc, deps) {
 					]),
 				);
 			}
-			grid.appendChild(el(doc, "h2", "settings__heading", "接続中のスマホ"));
-			if (!clients || !clients.length) {
-				grid.appendChild(el(doc, "p", "list-empty", "接続中のスマホはありません"));
+			if (!self) {
+				grid.appendChild(el(doc, "h2", "settings__heading", "接続中のスマホ"));
+				if (!clients || !clients.length) {
+					grid.appendChild(el(doc, "p", "list-empty", "接続中のスマホはありません"));
+				}
 			}
 			(clients || []).forEach(function (c) {
 				var last = c.last_used_at ? "最後に使った時刻 " + hhmm(new Date(c.last_used_at)) : "";

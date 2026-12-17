@@ -13,6 +13,7 @@ import { hideLoading } from "../../shared/js/dom.js";
 import { createStore } from "../../shared/js/store.js";
 import { createRouter } from "./router.js";
 import { startScaling } from "./scale.js";
+import { createConnectScreen } from "./screens/connect.js";
 import { createAlert } from "./screens/alert.js";
 import { createDeviceScreen } from "./screens/device.js";
 import { createDialog } from "./screens/dialog.js";
@@ -26,7 +27,17 @@ import { showToast, toastError } from "./ui.js";
 // 画面全体の拡大縮小(1.3)
 startScaling(document.querySelector(".stage"));
 
-var api = createApi();
+var session = null; // 動作モードと、このテレビの接続状態(API-25)
+var api = createApi({
+	// cloud モードで、つないでおく期限が切れたか解除された。開き直して、接続コード(SC-11)を出す
+	onUnauthorized: function () {
+		api.getSession().then(function (s) {
+			if (s.mode === "cloud" && !s.client) {
+				window.location.reload();
+			}
+		}, function () {});
+	},
+});
 var store = createStore();
 
 // 赤=おやすみ・青=外出は確認してから実行、黄=設定画面(4.1)
@@ -46,7 +57,17 @@ var alertOverlay = createAlert(document, router);
 var deviceScreen = createDeviceScreen(document, { api: api, store: store, router: router });
 var scenesScreen = createScenesScreen(document, { store: store, runScene: runScene, router: router });
 var notificationsScreen = createNotificationsScreen(document, { api: api, store: store, router: router });
-var settingsScreen = createSettingsScreen(document, { api: api, dialog: dialog, router: router });
+var settingsScreen = createSettingsScreen(document, {
+	api: api,
+	dialog: dialog,
+	router: router,
+	getClient: function () {
+		return session ? session.client : null;
+	},
+	onLogout: function () {
+		window.location.reload();
+	},
+});
 
 /** シーンを確認ダイアログ(SC-06)で確かめてから実行する(API-06) */
 function runScene(sceneId) {
@@ -122,17 +143,6 @@ var home = createHomeScreen(document, {
 	onSettings: openSettings,
 });
 
-router.start(home);
-router.listen();
-
-// 表示設定(文字サイズ・ハイコントラスト・動きを減らす)を当てる(8.3)
-api.getSettings().then(
-	function (settings) {
-		applySettings(document, settings);
-	},
-	function () {},
-);
-
 var data = null;
 var offline = createOffline(document, router, api, {
 	onRecovered: function () {
@@ -142,20 +152,56 @@ var offline = createOffline(document, router, api, {
 	},
 });
 
-// API から読み込んで描き、初期フォーカスを当てる。SSE で状態を受け取る
-startHomeData(document, home, api, store, {
-	onAlert: function (notification) {
-		alertOverlay.show(notification); // SC-07
-	},
-	onDisconnected: function () {
-		offline.check(); // 本当にサーバに接続できなければ SC-08
-	},
+/** ホーム画面を出して、動かし始める */
+function start() {
+	router.start(home);
+	router.listen();
+
+	// 表示設定(文字サイズ・ハイコントラスト・動きを減らす)を当てる(8.3)
+	api.getSettings().then(
+		function (settings) {
+			applySettings(document, settings);
+		},
+		function () {},
+	);
+
+	// API から読み込んで描き、初期フォーカスを当てる。SSE で状態を受け取る
+	startHomeData(document, home, api, store, {
+		onAlert: function (notification) {
+			alertOverlay.show(notification); // SC-07
+		},
+		onDisconnected: function () {
+			offline.check(); // 本当にサーバに接続できなければ SC-08
+		},
+		onConnected: function () {
+			if (router.isOverlayOpen(offline.screen)) {
+				offline.retry(); // つながり直したら SC-08 を閉じて読み込み直す
+			}
+		},
+	}).then(function (handle) {
+		data = handle;
+		hideLoading(document); // 読み込めなかったときは、接続エラー(SC-08)がこの上に出ている
+	});
+}
+
+var connect = createConnectScreen(document, {
+	api: api,
+	url: window.location.origin + "/remote/",
 	onConnected: function () {
-		if (router.isOverlayOpen(offline.screen)) {
-			offline.retry(); // つながり直したら SC-08 を閉じて読み込み直す
-		}
+		api.getSession().then(begin, start);
 	},
-}).then(function (handle) {
-	data = handle;
-	hideLoading(document); // 読み込めなかったときは、接続エラー(SC-08)がこの上に出ている
 });
+
+/** cloud モードで、まだつないでいないテレビなら SC-11 を出す。ほかはそのまま始める(5.6) */
+function begin(s) {
+	session = s;
+	if (s.mode === "cloud" && !s.client) {
+		hideLoading(document);
+		connect.show();
+	} else {
+		start();
+	}
+}
+
+// 通信できないときもホームを始める(接続エラー SC-08 が出て、つながったら読み込み直す)
+api.getSession().then(begin, start);

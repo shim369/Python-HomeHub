@@ -283,6 +283,34 @@ export function createApi(options) {
 		pair: function (pin, name) {
 			return request("POST", "/pairing", { pin: pin, name: name || null });
 		},
+		/** API-25 動作モードと、この端末の接続状態 */
+		getSession: function () {
+			return request("GET", "/auth/session");
+		},
+		/** API-19 合言葉でログイン */
+		login: function (passphrase) {
+			return request("POST", "/auth/login", { passphrase: passphrase });
+		},
+		/** API-20 この端末の接続を解除 */
+		logout: function () {
+			return request("POST", "/auth/logout");
+		},
+		/** API-21 承認してもらうためのコードの発行。kind は "tv" か "phone" */
+		startDeviceAuth: function (kind) {
+			return request("POST", "/device-auth", { kind: kind });
+		},
+		/** API-22 承認されたかの確認 */
+		pollDeviceAuth: function (deviceCode) {
+			return request("POST", "/device-auth/token", { device_code: deviceCode });
+		},
+		/** API-23 コードを出している端末の確認(持ち主だけ) */
+		lookupDeviceAuth: function (userCode) {
+			return request("POST", "/device-auth/lookup", { user_code: userCode });
+		},
+		/** API-24 端末の承認・拒否(持ち主だけ) */
+		decideDeviceAuth: function (decision) {
+			return request("POST", "/device-auth/approve", decision);
+		},
 		/** API-17 接続中の端末の一覧 */
 		getPairedClients: function () {
 			return request("GET", "/pairing/clients");

@@ -7,6 +7,9 @@
 import { defineConfig } from "@playwright/test";
 
 export const PORT = 8765;
+/** cloud モードのサーバ(09-cloud.spec.js)。合言葉はテスト用で、公開先では使わない */
+export const CLOUD_PORT = 8766;
+export const CLOUD_PASSPHRASE = "test-only-passphrase";
 
 export default defineConfig({
 	testDir: "tests/e2e",
@@ -22,11 +25,20 @@ export default defineConfig({
 		trace: "retain-on-failure",
 		screenshot: "only-on-failure",
 	},
-	webServer: {
-		command: "sh tests/e2e/server.sh",
-		url: `http://127.0.0.1:${PORT}/api/v1/health`,
-		reuseExistingServer: false,
-		timeout: 60 * 1000,
-		env: { E2E_PORT: String(PORT) },
-	},
+	webServer: [
+		{
+			command: "sh tests/e2e/server.sh",
+			url: `http://127.0.0.1:${PORT}/api/v1/health`,
+			reuseExistingServer: false,
+			timeout: 60 * 1000,
+			env: { E2E_PORT: String(PORT) },
+		},
+		{
+			command: "sh tests/e2e/server-cloud.sh",
+			url: `http://127.0.0.1:${CLOUD_PORT}/api/v1/health`,
+			reuseExistingServer: false,
+			timeout: 60 * 1000,
+			env: { E2E_PORT: String(CLOUD_PORT), E2E_PASSPHRASE: CLOUD_PASSPHRASE },
+		},
+	],
 });

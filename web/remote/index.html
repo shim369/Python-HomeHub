@@ -52,13 +52,43 @@
 		</form>
 	</main>
 
+	<!-- ===== SC-12 ログイン(cloud モード。js/login.js) ===== -->
+	<main class="pair" id="login" hidden>
+		<h1 class="pair__title">HomeHub</h1>
+		<p class="pair__notice login__notice" role="status" hidden></p>
+		<form class="pair__form" action="#" method="post">
+			<label class="field">
+				<span class="field__label">持ち主の合言葉</span>
+				<input class="field__input" id="passphrase" type="password" maxlength="200" autocomplete="current-password" required>
+			</label>
+			<p class="pair__error login__error" role="alert" hidden></p>
+			<button class="primary-button" type="submit">ログイン</button>
+		</form>
+		<section class="login__waiting" hidden>
+			<p class="pair__lead">持ち主のスマホで「端末」を押し、このコードを入れてもらってください。承認されると、この画面が変わります。</p>
+			<p class="login__code num" aria-live="polite">––– –––</p>
+			<p class="login__rest num"></p>
+		</section>
+		<button class="secondary-button login__ask" type="button">持ち主に承認してもらう</button>
+	</main>
+
 	<!-- ===== SC-09 スマホリモコン ===== -->
 	<div class="remote" id="remote" hidden>
 		<header class="top">
 			<h1 class="top__title">HomeHub</h1>
 			<p class="top__summary" id="summary" aria-live="polite"></p>
+			<button class="top__clients" id="clients-open" type="button" hidden>端末</button>
 		</header>
 		<main class="panels" id="devices" aria-label="家電"></main>
+
+		<!-- ===== SC-13 端末の管理(cloud モード。js/clients.js) ===== -->
+		<section class="clients" id="clients" aria-labelledby="clients-title" hidden>
+			<header class="sheet__head">
+				<h2 class="top__title" id="clients-title">端末</h2>
+				<button class="secondary-button clients__close" type="button">閉じる</button>
+			</header>
+			<div class="clients__body"></div>
+		</section>
 
 		<!-- 家電のカードを押すと下から開く操作パネル(js/sheet.js) -->
 		<div class="sheet" id="sheet" hidden>

@@ -110,7 +110,7 @@ test("IT-RMT-006 LAN のスマホ:PIN が違えば理由を出し、正しけれ
 	const wrong = pin === "000000" ? "111111" : "000000";
 	await phone.locator("#pin").fill(wrong);
 	await phone.getByRole("button", { name: "接続" }).tap();
-	await expect(phone.locator(".pair__error")).toHaveText("PINが違います");
+	await expect(phone.locator("#pair .pair__error")).toHaveText("PINが違います");
 	await phone.locator("#pin").fill(pin);
 	await phone.locator("#client-name").fill("テストのスマホ");
 	await phone.getByRole("button", { name: "接続" }).tap();
@@ -122,5 +122,5 @@ test("IT-RMT-006 LAN のスマホ:PIN が違えば理由を出し、正しけれ
 	await request.delete("/api/v1/pairing/clients/" + client.id);
 	await phone.getByRole("button", { name: "リビングの照明の電源" }).tap();
 	await expect(phone.locator("#pair")).toBeVisible();
-	await expect(phone.locator(".pair__notice")).toHaveText("接続が解除されました。もう一度PINを入力してください");
+	await expect(phone.locator("#pair .pair__notice")).toHaveText("接続が解除されました。もう一度PINを入力してください");
 });
