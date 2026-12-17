@@ -83,6 +83,28 @@ test("IT-RMT-010 スマホでカードを押すとパネルが開き、明るさ
 	await expect.poll(async () => [(await state("ac-living")).target_temp, (await state("ac-living")).mode]).toEqual([25.5, "heat"]);
 });
 
+test("IT-RMT-011 スマホのカードで、明るさと設定温度を変えられる", async ({ browser, baseURL, request }) => {
+	const phone = await openPhone(browser, baseURL);
+	const state = async (id) => (await (await request.get("/api/v1/devices/" + id)).json()).state;
+	await phone.getByRole("slider", { name: "リビングの照明の明るさ" }).tap(); // 真ん中を押す
+	await expect.poll(async () => (await state("light-living")).brightness).toBeLessThan(70);
+	await expect(phone.getByRole("dialog")).toBeHidden(); // パネルは開かない
+	await phone.getByRole("button", { name: "リビングのエアコンの電源" }).tap();
+	await phone.getByRole("button", { name: "リビングのエアコンの設定温度を下げる" }).tap();
+	await expect.poll(async () => (await state("ac-living")).target_temp).toBe(25.5);
+});
+
+test("IT-RMT-012 ドアホンが鳴ると、スマホの一番上に来客の表示が出る", async ({ browser, baseURL, request }) => {
+	const phone = await openPhone(browser, baseURL);
+	await request.post("/api/v1/dev/doorbell/ring");
+	const row = phone.locator(".device.hue-doorbell");
+	await expect(row).toContainText("玄関に来客です", { timeout: 2000 });
+	const top = async (sel) => (await phone.locator(sel).boundingBox()).y;
+	expect(await top(".device.hue-doorbell")).toBeLessThan(await top(".device.hue-light"));
+	await row.getByRole("button", { name: "確認" }).tap();
+	await expect(row).toContainText("最後の呼び出し");
+});
+
 test("IT-RMT-008 家電のデータが届くまで読み込み中の表示を出し、届いたら隠す(8.2)", async ({ browser, baseURL }) => {
 	const context = await browser.newContext(PHONE);
 	contexts.push(context);

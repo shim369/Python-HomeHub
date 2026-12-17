@@ -24,6 +24,39 @@ export function button(doc, className, label) {
 }
 
 /**
+ * つまみを左右に動かす部品(10%ずつ)。カード(devices.js)とパネル(sheet.js)で使う。
+ * @param {Document} doc
+ * @param {string} className 見た目のクラス
+ * @param {string} label 読み上げ用の名前
+ * @param {number} min 最小。最大は 100
+ * @param {function(number)} onInput 動かしている間
+ * @param {function(number)} onChange 指を離したとき
+ * @returns {{node: HTMLInputElement, set: function(number)}}
+ */
+export function slider(doc, className, label, min, onInput, onChange) {
+	var max = 100;
+	var input = el(doc, "input", className);
+	input.type = "range";
+	input.min = String(min);
+	input.max = String(max);
+	input.step = "10";
+	input.setAttribute("aria-label", label);
+	function set(value) {
+		input.value = String(value);
+		input.style.setProperty("--fill", String((value - min) / (max - min)));
+		input.setAttribute("aria-valuetext", value + "%");
+	}
+	input.addEventListener("input", function () {
+		set(Number(input.value));
+		onInput(Number(input.value));
+	});
+	input.addEventListener("change", function () {
+		onChange(Number(input.value));
+	});
+	return { node: input, set: set };
+}
+
+/**
  * 操作した手応え:ボタンを一瞬光らせ、短く振動させる(3.5)。
  * @param {HTMLElement} target
  * @param {Navigator} [nav] テスト用

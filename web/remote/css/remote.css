@@ -22,6 +22,7 @@
 	--font-num: "Saira Extra Condensed", "Arial Narrow", -apple-system, sans-serif;
 
 	--r: 20px;
+	--dock: calc(120px + env(safe-area-inset-bottom)); /* 画面の下に固定するシーンの高さ */
 	--tap: 48px; /* 押せる大きさの下限(3.5) */
 }
 
@@ -199,7 +200,7 @@ input:focus-visible {
 	min-height: 100vh;
 	min-height: 100svh; /* iPhone のアドレスバーの分を除いた高さ */
 	margin: 0 auto;
-	padding: calc(20px + env(safe-area-inset-top)) 16px calc(76px + env(safe-area-inset-bottom)); /* 下は結果の文言の分 */
+	padding: calc(20px + env(safe-area-inset-top)) 16px 0;
 }
 
 .top {
@@ -228,27 +229,7 @@ input:focus-visible {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
-	gap: 22px;
-	padding-top: 20px;
-}
-
-.panel {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-/* シーンは親指の届く画面の下に寄せる(3.5) */
-.panel--scenes {
-	margin-top: auto;
-}
-
-.panel__title {
-	margin: 0;
-	padding: 0 4px;
-	font-size: 14px;
-	font-weight: 600;
-	color: var(--text-2);
+	padding-top: 14px;
 }
 
 /* 失敗の理由など(画面下部。8.1) */
@@ -256,7 +237,7 @@ input:focus-visible {
 	position: fixed;
 	left: 16px;
 	right: 16px;
-	bottom: calc(12px + env(safe-area-inset-bottom));
+	bottom: calc(var(--dock) + 8px); /* シーンのボタンを隠さない */
 	z-index: 10;
 	max-width: 398px;
 	margin: 0 auto;
@@ -272,26 +253,27 @@ input:focus-visible {
 	color: #ffd6d2;
 }
 
-/* ---------- 家電・シーン ---------- */
+/* ---------- 家電・シーン ----------
+   照明・エアコンは縦長で横に2枚、カーテンは横長、ドアホンは細い帯。 */
 .devices {
 	list-style: none;
 	margin: 0;
-	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
+	padding: 0 0 12px;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
 }
 
 .device {
 	position: relative;
 	display: flex;
-	align-items: center;
-	min-height: 112px;
-	padding: 12px 12px 12px 134px; /* 左は絵の分 */
+	padding: 12px 14px;
 	overflow: hidden;
-	border-radius: var(--r);
+	border-radius: 22px;
 	background: var(--off);
 	--sub: #b9c6c6;
+	--ctl: #aab6b7; /* つまみと塗った部分 */
+	--rail: rgba(255, 255, 255, 0.14);
 	transition: background-color 0.3s;
 }
 
@@ -299,22 +281,78 @@ input:focus-visible {
 	background: var(--hue);
 	color: #0c1a20;
 	--sub: #24363c;
+	--ctl: #0c1a20;
+	--rail: rgba(12, 26, 32, 0.16);
 }
 
 .device.is-offline {
 	background: #2a3033;
 }
 
-/* TV のカードと同じ絵を、小さくして左端に置く(shared/css/art.css) */
-.device__art {
-	--u: 0.52px;
+/* TV のカードと同じ絵を、小さくして置く(shared/css/art.css) */
+.device.hue-light,
+.device.hue-aircon {
+	padding-top: 112px; /* 上は絵の分 */
+}
+
+.hue-light .device__art {
+	--u: 0.66px;
+	top: -4px;
+}
+
+.hue-aircon .device__art {
+	--u: 0.5px;
+}
+
+.device.hue-curtain,
+.device.hue-doorbell {
+	grid-column: 1 / -1;
+}
+
+.device.hue-curtain {
+	padding-left: calc(48% + 14px);
+}
+
+.hue-curtain .device__art {
+	--u: 0.5px;
 	right: auto;
-	bottom: 0;
-	width: 122px;
+	bottom: 4px;
+	width: 48%;
+}
+
+/* 全開でも、束ねた布を両端に残す */
+.hue-curtain .drape {
+	width: calc(12px + (50% - var(--u) * 30 - 12px) * (1 - var(--level, 0)));
+}
+
+.device.hue-doorbell {
+	align-items: center;
+	min-height: 84px;
+	padding-left: 78px;
 }
 
 .hue-doorbell .device__art {
-	--u: 0.46px; /* 縦に長いので、切れないように小さくする */
+	--u: 0.3px;
+	top: 50%;
+	right: auto;
+	width: 78px;
+	margin-top: -38px;
+}
+
+/* 鳴ったら一番上に出す */
+.device.is-ringing {
+	order: -1;
+	min-height: 104px;
+}
+
+.device__confirm {
+	flex-shrink: 0;
+	align-self: center;
+	padding: 0 20px;
+	border-radius: 16px;
+	background: #0c1a20;
+	color: #fff;
+	font-weight: 700;
 }
 
 .device__body {
@@ -325,8 +363,28 @@ input:focus-visible {
 	min-width: 0;
 }
 
+.device__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: var(--tap);
+}
+
+.device__title {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.device__room {
+	color: var(--sub);
+	font-size: 13px;
+	line-height: 1.4;
+}
+
 .device__name {
-	font-size: 15px;
+	font-size: 16px;
+	font-size: clamp(16px, 4.6vw, 19px);
 	font-weight: 700;
 	line-height: 1.3;
 }
@@ -334,27 +392,34 @@ input:focus-visible {
 .device__value {
 	display: flex;
 	align-items: baseline;
-	height: 42px;
-	font-size: 24px;
+	height: 60px;
+	font-size: 32px;
 	font-weight: 700;
-	line-height: 42px;
+	line-height: 60px;
+	white-space: nowrap;
 }
 
 .device__value.is-number {
 	font-family: var(--font-num);
-	font-size: 46px;
+	font-size: 62px;
 	font-weight: 400;
+}
+
+.device.is-offline .device__value {
+	font-size: 22px;
 }
 
 .device__unit {
 	margin-left: 3px;
-	font-size: 0.55em;
+	font-size: 0.5em;
 }
 
-/* 「°」は数字と同じ大きさで右肩に付ける */
+/* 「°」は数字の右肩に、少し小さく付ける */
 .hue-aircon .device__unit {
-	margin-left: 1px;
-	font-size: 1em;
+	align-self: flex-start;
+	margin-left: 2px;
+	font-size: 0.6em;
+	line-height: 1.35;
 }
 
 .device__note {
@@ -366,6 +431,86 @@ input:focus-visible {
 
 .device.is-offline .device__note {
 	color: var(--alert);
+}
+
+/* カードに置く明るさ・開き具合。棒は細く、押せる高さは 48px */
+.bar {
+	--thumb: 28px;
+	-webkit-appearance: none;
+	appearance: none;
+	position: relative;
+	z-index: 2;
+	display: block;
+	width: 100%;
+	height: var(--tap);
+	margin: 4px 0 0;
+	border-radius: 14px;
+	background: transparent;
+	color: var(--ctl);
+	cursor: pointer;
+	touch-action: pan-y; /* 縦になぞったときはスクロール */
+}
+
+.bar::-webkit-slider-runnable-track {
+	height: 10px;
+	border-radius: 5px;
+	background: linear-gradient(var(--ctl), var(--ctl)) 0 0 / calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill, 0)) 100% no-repeat var(--rail);
+}
+
+.bar::-moz-range-track {
+	height: 10px;
+	border-radius: 5px;
+	background: linear-gradient(var(--ctl), var(--ctl)) 0 0 / calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill, 0)) 100% no-repeat var(--rail);
+}
+
+.bar::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: var(--thumb);
+	height: var(--thumb);
+	margin-top: -9px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--ctl);
+}
+
+.bar::-moz-range-thumb {
+	width: var(--thumb);
+	height: var(--thumb);
+	border: 0;
+	border-radius: 50%;
+	background: var(--ctl);
+}
+
+.bar:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* カードに置く設定温度 −/+ */
+.temp {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+.temp__step {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: center;
+	border-radius: 14px;
+	background: var(--rail);
+}
+
+.temp__step svg {
+	width: 22px;
+	height: 22px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.6;
+	stroke-linecap: round;
 }
 
 .scene-button svg {
@@ -382,6 +527,7 @@ input:focus-visible {
 .power {
 	position: relative;
 	flex-shrink: 0;
+	margin-right: -4px; /* 見た目のつまみの右端を、ほかの部品とそろえる */
 	width: 64px;
 	height: 48px;
 	background: transparent;
@@ -421,7 +567,14 @@ input:focus-visible {
 	transform: translateX(24px);
 }
 
+/* 親指の届く画面の下に固定する(3.5) */
 .scenes {
+	position: sticky;
+	bottom: 0;
+	z-index: 3;
+	margin: auto -16px 0;
+	padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+	background: var(--bg);
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 10px;
@@ -431,9 +584,10 @@ input:focus-visible {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
+	justify-content: center;
 	gap: 2px;
-	min-height: 104px;
-	padding: 14px 4px 12px;
+	min-height: 96px;
+	padding: 8px 4px;
 	background: var(--surface);
 }
 
@@ -441,8 +595,18 @@ input:focus-visible {
 	background: var(--surface-2);
 }
 
+/* 実行したあと少しの間、押したシーンを白くする */
+.scene-button.is-done {
+	background: var(--text);
+	color: #0c1a20;
+}
+
+.scene-button.is-done .scene-button__desc {
+	color: #3b4e55;
+}
+
 .scene-button svg {
-	margin-bottom: 6px;
+	margin-bottom: 2px;
 }
 
 .scene-button__name {
@@ -482,6 +646,10 @@ input:focus-visible {
 .has-sheet,
 .has-sheet body {
 	overflow: hidden;
+}
+
+.has-sheet .message {
+	bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
 .sheet {
@@ -713,6 +881,20 @@ input:focus-visible {
 	flex-direction: column;
 	gap: 28px;
 	padding-top: 20px;
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.panel__title {
+	margin: 0;
+	padding: 0 4px;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--text-2);
 }
 
 .clients__form {

@@ -1,19 +1,22 @@
 /**
  * SC-09 スマホリモコン(設計書 3.5)。
  *
- * 部屋ごとに家電を並べる。照明・エアコンの電源と、カーテンの開け閉めのスイッチをカードに置き、明るさ・温度などは
- * カードを押して開くパネル(sheet.js)で変える。ドアホンは表示だけ。
- * 下にシーンのボタンを並べる(API-06)。上に稼働中の台数を出す。
+ * 家電を部屋の順に並べる(ドアホンは最後)。電源・開け閉めのスイッチと、明るさ・設定温度・開き具合の部品をカードに置く。
+ * 運転モードなどは、カードを押して開くパネル(sheet.js)で変える。ドアホンは表示だけで、鳴ったら一番上に出す。
+ * 画面の下に固定してシーンのボタンを並べる(API-06)。上に稼働中の台数を出す。
  * 家電の状態が変わったときは、その家電のカードだけを書き換える。要素を作り直さないので、押している途中の
  * ボタンが消えず、スイッチと絵の動きも途切れない。
  * 操作は画面を先に変え(楽観的更新)、失敗したら元に戻して画面下部に理由を出す(8.1)。
  */
 
 import { createArt } from "../../shared/js/art.js";
-import { icon, isActive, SCENE_UI, shortName, viewOf } from "../../shared/js/looks.js";
-import { createSender } from "../../shared/js/sender.js";
+import { icon, isActive, SCENE_UI, shortName, TEMP_MAX, TEMP_MIN, viewOf } from "../../shared/js/looks.js";
+import { createSender, SEND_DELAY_MS } from "../../shared/js/sender.js";
 import { createSheet, hasSheet } from "./sheet.js";
-import { append, button, clear, el, feedback } from "./ui.js";
+import { append, button, clear, el, feedback, MESSAGE_MS, slider } from "./ui.js";
+
+/** ドアホンが鳴ってから、来客の表示を一番上に出しておく時間(仮。docs/questions.md Q-PHN-03) */
+export var RING_MS = 60 * 1000;
 
 /**
  * 家電とシーンの一覧を作る。
@@ -28,10 +31,12 @@ import { append, button, clear, el, feedback } from "./ui.js";
 export function createDevicesPanel(doc, deps) {
 	var api = deps.api;
 	var store = deps.store;
+	var timers = deps.timers || window;
 	var root = doc.getElementById("devices");
 	var summary = doc.getElementById("summary");
 	var rows = {}; // 家電 ID → その行を今の状態に書き換える関数
 	var curtainTargets = {}; // 動いているカーテンの ID → 押した向き(true=開ける)
+	var rings = {}; // ドアホンの ID → { at: 最後に鳴った日時, timer: 来客の表示を消すタイマー(出していなければ null) }
 	var sender = createSender({
 		api: api,
 		store: store,
@@ -86,6 +91,13 @@ export function createDevicesPanel(doc, deps) {
 		return api.runScene(scene.id).then(
 			function () {
 				deps.message.show("「" + scene.name + "」を実行しました");
+				if (target) {
+					// 結果の文言が出ている間、押したシーンを白くする
+					target.classList.add("is-done");
+					timers.setTimeout(function () {
+						target.classList.remove("is-done");
+					}, MESSAGE_MS);
+				}
 			},
 			function (err) {
 				// 「device curtain-bedroom is moving」から家電名を出す
@@ -96,17 +108,123 @@ export function createDevicesPanel(doc, deps) {
 		);
 	}
 
+	/** 照明のカードの明るさ。動かしている間はまとめて送り、指を離したら待たずに送る */
+	function brightnessBar(d) {
+		var bar = slider(
+			doc,
+			"bar",
+			d.name + "の明るさ",
+			10,
+			function (v) {
+				sender.send(d.id, { brightness: v }, SEND_DELAY_MS);
+			},
+			function () {
+				sender.flush(d.id);
+			},
+		);
+		return {
+			node: bar.node,
+			update: function () {
+				bar.set(d.state.brightness);
+				bar.node.disabled = !d.online;
+			},
+		};
+	}
+
+	/** カーテンのカードの開き具合。指を離したときに1回だけ送る。動かしている間は、届いた値でつまみを動かさない */
+	function positionBar(d, number) {
+		var dragging = false;
+		var bar = slider(
+			doc,
+			"bar",
+			d.name + "の開き具合",
+			0,
+			function (v) {
+				dragging = true;
+				if (d.state.position > 0) {
+					number.textContent = String(v); // 閉まっているときは「閉」のまま
+				}
+			},
+			function (v) {
+				dragging = false;
+				delete curtainTargets[d.id];
+				sender.send(d.id, { position: v }, 0, { moving: true });
+			},
+		);
+		return {
+			node: bar.node,
+			update: function () {
+				if (!dragging) {
+					bar.set(d.state.position);
+				}
+				bar.node.disabled = !d.online;
+			},
+		};
+	}
+
+	/** エアコンのカードの設定温度 −/+。オフのときは設定温度がカードに出ないので押せない(パネルでは変えられる) */
+	function temperatureButtons(d) {
+		function step(name, label, delta) {
+			var b = append(button(doc, "temp__step"), [icon(doc, name)]);
+			b.setAttribute("aria-label", d.name + "の" + label);
+			b.addEventListener("click", function () {
+				var next = Math.max(TEMP_MIN, Math.min(TEMP_MAX, d.state.target_temp + delta));
+				feedback(b, deps.nav);
+				if (next !== d.state.target_temp) {
+					sender.send(d.id, { target_temp: next }, SEND_DELAY_MS);
+				}
+			});
+			return b;
+		}
+		var minus = step("minus", "設定温度を下げる", -0.5);
+		var plus = step("plus", "設定温度を上げる", 0.5);
+		return {
+			node: append(el(doc, "div", "temp"), [minus, plus]),
+			update: function () {
+				var locked = !d.online || !d.state.power;
+				minus.disabled = locked || d.state.target_temp <= TEMP_MIN;
+				plus.disabled = locked || d.state.target_temp >= TEMP_MAX;
+			},
+		};
+	}
+
+	function createControl(d, number) {
+		switch (d.type) {
+			case "light":
+				return brightnessBar(d);
+			case "aircon":
+				return temperatureButtons(d);
+			case "curtain":
+				return positionBar(d, number);
+			default:
+				return null;
+		}
+	}
+
 	/** 家電1つのカードを作る。中身は rows[id] で書き換える */
 	function deviceRow(d, roomName) {
 		var number = el(doc, "span", "device__number");
 		var unit = el(doc, "span", "device__unit");
 		var value = append(el(doc, "span", "device__value"), [number, unit]);
 		var note = el(doc, "span", "device__note");
+		var control = createControl(d, number);
+		var power = null;
+		if (d.type === "curtain" || (d.state && "power" in d.state)) {
+			power = button(doc, "power");
+			power.setAttribute("aria-label", d.name + (d.type === "curtain" ? "の開け閉め" : "の電源"));
+			power.addEventListener("click", function () {
+				(d.type === "curtain" ? toggleCurtain : togglePower)(d, power);
+			});
+		}
+		var title = append(el(doc, "div", "device__title"), [
+			el(doc, "span", "device__room", roomName),
+			el(doc, "span", "device__name", shortName(d, roomName)),
+		]);
 		var row = append(el(doc, "li", "device hue-" + d.type), [
 			createArt(doc, d.type, "device__art"),
-			append(el(doc, "div", "device__body"), [el(doc, "span", "device__name", shortName(d, roomName)), value, note]),
+			append(el(doc, "div", "device__body"), [append(el(doc, "div", "device__head"), [title, power]), value, note, control && control.node]),
 		]);
-		// カード全体に重ねる透明なボタン。電源などのボタンはこの上に置く
+		// カード全体に重ねる透明なボタン。スイッチやつまみはこの上に置く
 		var open = null;
 		if (hasSheet(d)) {
 			open = button(doc, "device__open");
@@ -116,15 +234,6 @@ export function createDevicesPanel(doc, deps) {
 				sheet.open(d.id, open);
 			});
 			row.insertBefore(open, row.firstChild);
-		}
-		var power = null;
-		if (d.type === "curtain" || (d.state && "power" in d.state)) {
-			power = button(doc, "power");
-			power.setAttribute("aria-label", d.name + (d.type === "curtain" ? "の開け閉め" : "の電源"));
-			power.addEventListener("click", function () {
-				(d.type === "curtain" ? toggleCurtain : togglePower)(d, power);
-			});
-			row.appendChild(power);
 		}
 
 		rows[d.id] = function () {
@@ -143,6 +252,71 @@ export function createDevicesPanel(doc, deps) {
 			if (power) {
 				power.setAttribute("aria-pressed", String(isSwitchOn(d)));
 				power.disabled = !d.online;
+			}
+			if (control) {
+				control.update();
+			}
+		};
+		rows[d.id]();
+		return row;
+	}
+
+	/** 鳴ってからまだ間もないか。画面を開いた時点で鳴っていた分に使う */
+	function isRecent(at) {
+		return Math.abs(Date.now() - new Date(at).getTime()) < RING_MS;
+	}
+
+	/**
+	 * ドアホンのカードを作る。鳴ったら(last_ring_at が変わったら)来客の表示にして一番上へ出し、
+	 * 「確認」を押すか RING_MS がたつと元に戻す
+	 */
+	function doorbellRow(d) {
+		var name = el(doc, "span", "device__name");
+		var note = el(doc, "span", "device__note");
+		var body = append(el(doc, "div", "device__body"), [name, note]);
+		body.setAttribute("aria-live", "polite");
+		var row = append(el(doc, "li", "device hue-" + d.type), [createArt(doc, d.type, "device__art"), body]);
+		var confirm = button(doc, "device__confirm", "確認");
+		var ring = rings[d.id] || (rings[d.id] = { at: undefined, timer: null });
+
+		function stop() {
+			if (ring.timer) {
+				timers.clearTimeout(ring.timer);
+				ring.timer = null;
+			}
+		}
+		confirm.addEventListener("click", function () {
+			feedback(confirm, deps.nav);
+			stop();
+			rows[d.id]();
+		});
+
+		rows[d.id] = function () {
+			var at = d.state.last_ring_at || null;
+			if (at !== ring.at) {
+				var rang = at && (ring.at === undefined ? isRecent(at) : true);
+				stop();
+				ring.at = at;
+				if (rang) {
+					ring.timer = timers.setTimeout(function () {
+						ring.timer = null;
+						if (rows[d.id]) {
+							rows[d.id]();
+						}
+					}, RING_MS);
+				}
+			}
+			var ringing = Boolean(ring.timer) && d.online;
+			var view = viewOf(d);
+			row.classList.toggle("is-offline", !d.online);
+			row.classList.toggle("is-on", ringing);
+			row.classList.toggle("is-ringing", ringing);
+			name.textContent = ringing ? "玄関に来客です" : d.name;
+			note.textContent = ringing ? "ドアホンが鳴りました" : view.label + view.note;
+			if (ringing && !confirm.parentNode) {
+				row.appendChild(confirm);
+			} else if (!ringing && confirm.parentNode) {
+				row.removeChild(confirm);
 			}
 		};
 		rows[d.id]();
@@ -173,26 +347,27 @@ export function createDevicesPanel(doc, deps) {
 		clear(root);
 		rows = {};
 		renderSummary();
+		var cards = [];
+		var doorbells = [];
 		state.rooms.forEach(function (room) {
-			var list = state.devices.filter(function (d) {
-				return d.room_id === room.id;
+			state.devices.forEach(function (d) {
+				if (d.room_id !== room.id) {
+					return;
+				}
+				if (d.type === "doorbell") {
+					doorbells.push(doorbellRow(d));
+				} else {
+					cards.push(deviceRow(d, room.name));
+				}
 			});
-			if (!list.length) {
-				return;
-			}
-			root.appendChild(
-				append(el(doc, "section", "panel"), [el(doc, "h2", "panel__title", room.name), append(el(doc, "ul", "devices"), list.map(function (d) {
-					return deviceRow(d, room.name);
-				}))]),
-			);
 		});
+		if (cards.length + doorbells.length) {
+			root.appendChild(append(el(doc, "ul", "devices"), cards.concat(doorbells)));
+		}
 		if (state.scenes.length) {
-			root.appendChild(
-				append(el(doc, "section", "panel panel--scenes"), [
-					el(doc, "h2", "panel__title", "シーン"),
-					append(el(doc, "div", "scenes"), state.scenes.map(sceneButton)),
-				]),
-			);
+			var scenes = append(el(doc, "section", "scenes"), state.scenes.map(sceneButton));
+			scenes.setAttribute("aria-label", "シーン");
+			root.appendChild(scenes);
 		}
 	}
 

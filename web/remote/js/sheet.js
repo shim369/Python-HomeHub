@@ -13,7 +13,7 @@
 
 import { AIRCON_MODES, icon, TEMP_MAX, TEMP_MIN } from "../../shared/js/looks.js";
 import { SEND_DELAY_MS } from "../../shared/js/sender.js";
-import { append, button, clear, el, feedback } from "./ui.js";
+import { append, button, clear, el, feedback, slider } from "./ui.js";
 
 /** パネルで操作できる家電か(ドアホンは表示だけ) */
 export function hasSheet(device) {
@@ -47,36 +47,14 @@ export function createSheet(doc, deps) {
 		return { node: append(el(doc, "p", "reading"), [number, el(doc, "span", "reading__unit", unit)]), number: number };
 	}
 
-	/** つまみを左右に動かす部品。onInput は動かしている間、onChange は指を離したとき */
-	function slider(label, min, max, onInput, onChange) {
-		var input = el(doc, "input", "range");
-		input.type = "range";
-		input.min = String(min);
-		input.max = String(max);
-		input.step = "10";
-		input.setAttribute("aria-label", label);
-		function set(value) {
-			input.value = String(value);
-			input.style.setProperty("--fill", String((value - min) / (max - min)));
-			input.setAttribute("aria-valuetext", value + "%");
-		}
-		input.addEventListener("input", function () {
-			set(Number(input.value));
-			onInput(Number(input.value));
-		});
-		input.addEventListener("change", function () {
-			onChange(Number(input.value));
-		});
-		return { node: input, set: set };
-	}
-
 	function buildLight(id) {
 		var value = reading("%");
 		var note = el(doc, "p", "sheet__note");
 		var range = slider(
+			doc,
+			"range",
 			"明るさ",
 			10,
-			100,
 			function (v) {
 				sender.send(id, { brightness: v }, SEND_DELAY_MS);
 			},
@@ -97,9 +75,10 @@ export function createSheet(doc, deps) {
 		var label = el(doc, "p", "sheet__label");
 		var value = reading("%");
 		var range = slider(
+			doc,
+			"range",
 			"開き具合",
 			0,
-			100,
 			function (v) {
 				dragging = true;
 				value.number.textContent = String(v);

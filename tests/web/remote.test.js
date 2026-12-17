@@ -6,7 +6,7 @@ import { ApiError } from "../../web/shared/js/api.js";
 import { createStore } from "../../web/shared/js/store.js";
 import { viewOf } from "../../web/shared/js/looks.js";
 import { SEND_DELAY_MS } from "../../web/shared/js/sender.js";
-import { createDevicesPanel } from "../../web/remote/js/devices.js";
+import { createDevicesPanel, RING_MS } from "../../web/remote/js/devices.js";
 import { createPairScreen, createTokenStore, pairErrorMessage, TOKEN_KEY } from "../../web/remote/js/pair.js";
 import { createBanner, createMessage, feedback, MESSAGE_MS, RETRY_INTERVAL_MS } from "../../web/remote/js/ui.js";
 import { devices, ROOMS, SCENES } from "./fixtures.js";
@@ -187,9 +187,10 @@ describe("SC-09 家電とシーン", () => {
 		return { tab, api, root: document.getElementById("devices") };
 	}
 
-	it("部屋ごとに並べ、ドアホン以外にスイッチを出す", () => {
+	it("部屋の順に並べてドアホンを最後に置き、カードに部屋名を出す。ドアホン以外にスイッチを出す", () => {
 		const { root } = setup();
-		expect(Array.from(root.querySelectorAll(".panel__title")).map((h) => h.textContent)).toEqual(["リビング", "寝室", "シーン"]);
+		expect(Array.from(root.querySelectorAll(".device__name")).map((n) => n.textContent)).toEqual(["照明", "エアコン", "カーテン", "ドアホン"]);
+		expect(Array.from(root.querySelectorAll(".device__room")).map((n) => n.textContent)).toEqual(["リビング", "リビング", "寝室"]);
 		expect(root.querySelectorAll(".power")).toHaveLength(3); // 照明・エアコン・カーテン
 	});
 
@@ -229,7 +230,7 @@ describe("SC-09 家電とシーン", () => {
 		const { root } = setup();
 		const power = root.querySelector(".power");
 		const row = power.closest(".device");
-		expect(row.querySelector(".device__name").textContent).toBe("照明"); // 部屋名は見出しにあるので省く
+		expect(row.querySelector(".device__name").textContent).toBe("照明"); // 部屋名は別に出すので省く
 		expect(row.querySelector(".device__value").textContent).toBe("オフ");
 		store.applyDeviceState({ id: "light-living", state: { power: true, brightness: 30 } });
 		expect(root.querySelector(".power")).toBe(power);
@@ -256,7 +257,7 @@ describe("SC-09 家電とシーン", () => {
 		store.setScenes([{ id: "new", name: "新しいシーン", actions: [] }]);
 		expect(root.querySelector(".scene-button").textContent).toBe("新しいシーン");
 		store.setScenes([]);
-		expect(root.querySelector(".panel--scenes")).toBeNull();
+		expect(root.querySelector(".scenes")).toBeNull();
 	});
 
 	it("カードに出す値と説明(TV と共通)", () => {
@@ -295,7 +296,7 @@ describe("SC-09 細かい操作(3.5)", () => {
 		// 本物と同じく、変えたあとの状態を返す
 		api = {
 			updateDeviceState: vi.fn(async (id, changes) => ({ id, online: true, state: Object.assign({}, state(id), changes) })),
-			runScene: vi.fn(),
+			runScene: vi.fn(async () => ({})),
 		};
 		createDevicesPanel(document, { api, store, message, timers, nav: {} }).render();
 		root = document.getElementById("devices");
@@ -436,9 +437,99 @@ describe("SC-09 細かい操作(3.5)", () => {
 		expect(curtainSwitch().disabled).toBe(true);
 	});
 
+	it("カードの明るさ:まとめて送り、指を離したらすぐ送る。オフでも電源は入れない", async () => {
+		const bar = byLabel("リビングの照明の明るさ");
+		expect([bar.min, bar.max, bar.step]).toEqual(["10", "100", "10"]);
+		[60, 40].forEach((v) => {
+			bar.value = String(v);
+			bar.dispatchEvent(new Event("input"));
+		});
+		expect(bar.closest(".device").textContent).toContain("明るさ 40%");
+		expect(api.updateDeviceState).not.toHaveBeenCalled();
+		bar.dispatchEvent(new Event("change"));
+		await flush();
+		expect(api.updateDeviceState.mock.calls).toEqual([["light-living", { brightness: 40 }]]);
+		expect(state("light-living").power).toBe(false);
+		expect(byLabel("リビングの照明の明るさ")).toBe(bar); // 作り直さない
+	});
+
+	it("カードの設定温度:まとめて送る。オフのときと範囲の端では押せない", async () => {
+		const plus = byLabel("リビングのエアコンの設定温度を上げる");
+		const minus = byLabel("リビングのエアコンの設定温度を下げる");
+		expect([plus.disabled, minus.disabled]).toEqual([true, true]);
+		store.applyDeviceState({ id: "ac-living", state: { power: true } });
+		plus.click();
+		plus.click();
+		expect(plus.closest(".device").querySelector(".device__value").textContent).toBe("27.0°");
+		timers.fire();
+		await flush();
+		expect(api.updateDeviceState.mock.calls).toEqual([["ac-living", { target_temp: 27 }]]);
+		store.applyDeviceState({ id: "ac-living", state: { target_temp: 16 } });
+		expect([plus.disabled, minus.disabled]).toEqual([false, true]);
+	});
+
+	it("カードの開き具合:指を離したときに1回だけ送る。動かしている間は、届いた値でつまみを動かさない", () => {
+		const bar = byLabel("寝室のカーテンの開き具合");
+		bar.value = "30";
+		bar.dispatchEvent(new Event("input"));
+		expect(bar.closest(".device").querySelector(".device__value").textContent).toBe("30%");
+		store.applyDeviceState({ id: "curtain-bedroom", state: { position: 90 } });
+		expect(bar.value).toBe("30");
+		expect(api.updateDeviceState).not.toHaveBeenCalled();
+		bar.dispatchEvent(new Event("change"));
+		expect(api.updateDeviceState.mock.calls).toEqual([["curtain-bedroom", { position: 30 }]]);
+		expect(bar.value).toBe("90");
+		store.applyDeviceState({ id: "curtain-bedroom", state: {}, online: false });
+		expect(bar.disabled).toBe(true);
+	});
+
 	it("ドアホンは表示だけ", () => {
 		const row = root.querySelector(".hue-doorbell");
 		expect(row.querySelectorAll("button")).toHaveLength(0);
+	});
+
+	it("ドアホンが鳴ったら来客の表示にし、「確認」か時間切れで戻す", () => {
+		const row = root.querySelector(".hue-doorbell");
+		const ring = (at) => store.applyDeviceState({ id: "doorbell-living", state: { last_ring_at: at } });
+		ring("2026-12-17T18:00:00+09:00");
+		expect(row.classList.contains("is-ringing")).toBe(true);
+		expect(row.textContent).toContain("玄関に来客です");
+		expect(Array.from(timers.pending.values()).map((t) => t.ms)).toEqual([RING_MS]);
+		row.querySelector("button").click();
+		expect(row.classList.contains("is-ringing")).toBe(false);
+		expect(row.textContent).toContain("最後の呼び出し");
+		expect(timers.pending.size).toBe(0);
+		ring("2026-12-17T18:00:00+09:00"); // 同じ呼び出しでは出さない
+		expect(row.classList.contains("is-ringing")).toBe(false);
+		ring("2026-12-17T18:05:00+09:00");
+		expect(row.classList.contains("is-ringing")).toBe(true);
+		timers.fire();
+		expect(row.classList.contains("is-ringing")).toBe(false);
+		expect(row.querySelectorAll("button")).toHaveLength(0);
+	});
+
+	it("画面を開いたとき:鳴った直後なら来客の表示にし、前の呼び出しなら出さない", () => {
+		const shown = (at) => {
+			loadRemoteDom();
+			const list = devices();
+			list[3].state.last_ring_at = at;
+			store = createStore();
+			store.setRooms(ROOMS);
+			store.setDevices(list);
+			createDevicesPanel(document, { api, store, message, timers, nav: {} }).render();
+			return document.querySelector(".is-ringing") !== null;
+		};
+		expect(shown(new Date().toISOString())).toBe(true);
+		expect(shown(new Date(Date.now() - RING_MS * 2).toISOString())).toBe(false);
+	});
+
+	it("シーンを実行したら、押したボタンを少しの間だけ白くする", async () => {
+		const b = root.querySelector(".scene-button");
+		b.click();
+		await flush();
+		expect(b.classList.contains("is-done")).toBe(true);
+		timers.fire();
+		expect(b.classList.contains("is-done")).toBe(false);
 	});
 });
 
