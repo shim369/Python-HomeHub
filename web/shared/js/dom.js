@@ -55,3 +55,11 @@ export function errorMessage(error, name) {
 			return "操作できませんでした。もう一度お試しください";
 	}
 }
+
+/** 読み込み中の表示(index.html の #loading。8.2)を隠す。何度呼んでもよい */
+export function hideLoading(doc) {
+	var node = doc.getElementById("loading");
+	if (node) {
+		node.hidden = true;
+	}
+}

@@ -1,6 +1,6 @@
 # テスト報告
 
-設計書 9.1・9.3。2026-12-17 時点(設計書 版1.14)。
+設計書 9.1・9.3。2026-12-17 時点(設計書 版1.15)。
 
 ## 結果のまとめ
 
@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | 単体テスト(サーバ) | pytest | 217 件 | すべて合格。分岐カバレッジ 98%(目標 80% 以上) |
 | 単体テスト(画面) | Vitest | 205 件 | すべて合格(ES2017 の書き方の確認を含む) |
-| 結合テスト | Playwright | 41 件 | すべて合格(integration-test-spec.md) |
+| 結合テスト | Playwright | 43 件 | すべて合格(integration-test-spec.md) |
 | システムテスト | Playwright・pytest(Oracle) | 自動 7 件 + Oracle で pytest 259 件 | PC 操作を削除する前(2026-11-24)はすべて合格。削除後は未実施(system-test-spec.md) |
 | 実機確認 | 手動 | 2 項目 | 未実施(device-checklist.md) |
 | 脆弱性の確認(SEC-17) | pip-audit・npm audit | — | 0 件(2026-11-24) |

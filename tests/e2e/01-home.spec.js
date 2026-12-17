@@ -76,3 +76,18 @@ test("IT-HOME-011 操作ガイドの「OK」の説明が、フォーカス中の
 	await press(page, "ArrowLeft");
 	await expect(page.locator(".hint__action")).toHaveText("「外出」を実行する");
 });
+
+test("IT-HOME-012 家電のデータが届くまで読み込み中の表示を出し、届いたら隠す(8.2)", async ({ page }) => {
+	let release;
+	const held = new Promise((resolve) => (release = resolve));
+	await page.route("**/api/v1/devices", async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto("/tv/");
+	await expect(page.locator("#loading")).toBeVisible();
+	await expect(page.locator("#loading")).toContainText("読み込んでいます");
+	release();
+	await expect(page.locator("#loading")).toBeHidden();
+	await expect(page.locator(".main .card")).toHaveCount(4);
+});

@@ -55,11 +55,29 @@ test("IT-RMT-007 スマホでシーンを実行すると、結果を画面下部
 	await expect(phone.locator("#message")).toHaveText("「おやすみ」を実行しました");
 });
 
+test("IT-RMT-008 家電のデータが届くまで読み込み中の表示を出し、届いたら隠す(8.2)", async ({ browser, baseURL }) => {
+	const context = await browser.newContext(PHONE);
+	contexts.push(context);
+	const phone = await context.newPage();
+	let release;
+	const held = new Promise((resolve) => (release = resolve));
+	await phone.route("**/api/v1/devices", async (route) => {
+		await held;
+		await route.continue();
+	});
+	await phone.goto(baseURL + "/remote/");
+	await expect(phone.locator("#loading")).toBeVisible();
+	release();
+	await expect(phone.locator("#loading")).toBeHidden();
+	await expect(phone.getByRole("button", { name: "リビングの照明の電源" })).toBeVisible();
+});
+
 test("IT-RMT-006 LAN のスマホ:PIN が違えば理由を出し、正しければ接続。解除されたら PIN の入力に戻る", async ({ browser, request }) => {
 	const lan = lanAddress();
 	test.skip(!lan, "LAN の IP がないため、スマホからのアクセスを再現できない");
 	const phone = await openPhone(browser, `http://${lan}:${PORT}`);
 	await expect(phone.locator("#pair")).toBeVisible();
+	await expect(phone.locator("#loading")).toBeHidden();
 	const { pin } = await (await request.post("/api/v1/pairing/pin")).json();
 	const wrong = pin === "000000" ? "111111" : "000000";
 	await phone.locator("#pin").fill(wrong);

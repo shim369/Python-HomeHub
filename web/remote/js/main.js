@@ -11,6 +11,7 @@
  */
 
 import { createApi } from "../../shared/js/api.js";
+import { hideLoading } from "../../shared/js/dom.js";
 import { createStore } from "../../shared/js/store.js";
 import { createDevicesPanel } from "./devices.js";
 import { createPairScreen, createTokenStore } from "./pair.js";
@@ -27,6 +28,7 @@ var api = createApi({
 		var hadToken = Boolean(tokens.get());
 		tokens.clear();
 		stop();
+		hideLoading(document);
 		pairScreen.show(hadToken ? "接続が解除されました。もう一度PINを入力してください" : "");
 	},
 });
@@ -60,7 +62,9 @@ function loadAll() {
 				message.error(err);
 			}
 		},
-	);
+	).then(function () {
+		hideLoading(document);
+	});
 }
 
 /** SC-09 を出し、読み込んで SSE で状態を受け取り始める */
@@ -106,6 +110,7 @@ if (tokens.get()) {
 	// トークンなしで使えるか確かめる。401 なら onUnauthorized が SC-10 を出す
 	api.getRooms().then(start, function (err) {
 		if (err && err.code === "NETWORK_ERROR") {
+			hideLoading(document);
 			pairScreen.show();
 			banner.check();
 		}

@@ -1,0 +1,82 @@
+/* =========================================================
+   Python-HomeHub — 読み込み中の表示(設計書 8.2)。TV 画面とスマホ画面で共通
+   - HTML に最初から書いておき、JavaScript が動く前から出す。データが届いたら dom.js の hideLoading で隠す
+   - TV の .stage は JavaScript が拡大縮小するまで大きさが合わないため、その外に置き、大きさは画面の短い辺(vmin)で決める
+   ========================================================= */
+.loading {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 25; /* 接続エラー(30)の下 */
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 0 24px;
+	background: #0b0d11;
+	color: #f4f1ea;
+	font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+	text-align: center;
+}
+
+.loading[hidden] {
+	display: none;
+}
+
+.loading__icon {
+	width: 72px;
+	width: max(72px, 13vmin);
+	height: 72px;
+	height: max(72px, 13vmin);
+	fill: none;
+	stroke: #ffb547;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* 窓の明かりがゆっくり点いたり消えたりする */
+.loading__window {
+	fill: #ffb547;
+	stroke: none;
+	animation: loading-glow 1.6s ease-in-out infinite alternate;
+}
+
+.loading__text {
+	margin: 20px 0 0;
+	font-size: 16px;
+	font-size: max(16px, 2.8vmin);
+	font-weight: 500;
+}
+
+/* 20秒たっても終わらないとき。JavaScript が動かないブラウザでも出るように、CSS だけで出す */
+.loading__slow {
+	margin: 12px 0 0;
+	color: #a9afb8;
+	font-size: 14px;
+	font-size: max(14px, 2.2vmin);
+	opacity: 0;
+}
+
+/* 動きではなく文字を出すだけなので、「動きを減らす」のときも止めない */
+.loading .loading__slow {
+	animation: loading-slow 0.3s linear 20s forwards !important;
+}
+
+@keyframes loading-glow {
+	from {
+		opacity: 0.15;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes loading-slow {
+	to {
+		opacity: 1;
+	}
+}

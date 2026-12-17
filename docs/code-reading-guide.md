@@ -106,6 +106,7 @@ routers/ ──▶ services/ ──▶ drivers/       services/events.py(EventBr
 | web/shared/js/api.js | REST の呼び出しと SSE。エラーを ApiError(5.3 の code)にする。トークンを付ける。SSE を使えなければ 5 秒ごとに取り直す | 5章・7.3・5.4 |
 | web/shared/js/store.js | 部屋・家電・シーンなどの状態を1か所に持ち、変わったら subscribe した画面に知らせる | 2.3 |
 | web/shared/js/dom.js | 要素を作る部品(textContent だけを使う)と 8.1 のエラーの文言 | 8.1・SEC-07 |
+| web/shared/css/loading.css | 読み込み中の表示。JavaScript が動く前から出し、データが届いたら dom.js の hideLoading で隠す | 8.2 |
 | web/shared/js/looks.js | 家電・シーンのアイコンと短い説明、稼働中かどうかの判定。TV とスマホで同じものを使う | 3.3・3.5・8.2 |
 | テスト:tests/web/api.test.js、store.test.js | | |
 

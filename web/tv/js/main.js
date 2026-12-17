@@ -9,6 +9,7 @@
  */
 
 import { createApi } from "../../shared/js/api.js";
+import { hideLoading } from "../../shared/js/dom.js";
 import { createStore } from "../../shared/js/store.js";
 import { createRouter } from "./router.js";
 import { startScaling } from "./scale.js";
@@ -156,4 +157,5 @@ startHomeData(document, home, api, store, {
 	},
 }).then(function (handle) {
 	data = handle;
+	hideLoading(document); // 読み込めなかったときは、接続エラー(SC-08)がこの上に出ている
 });

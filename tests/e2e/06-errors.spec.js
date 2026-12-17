@@ -31,6 +31,7 @@ test("IT-ERR-003 サーバに接続できないときは全画面のエラー。
 	await page.goto("/tv/");
 	await expect(page.locator("#offline")).toBeVisible();
 	await expect(page.locator(".offline__title")).toHaveText("サーバに接続できません");
+	await expect(page.locator("#loading")).toBeHidden();
 	expect(await focused(page)).toBe("再試行");
 	await press(page, "Escape"); // 戻るでは閉じない
 	await expect(page.locator("#offline")).toBeVisible();
