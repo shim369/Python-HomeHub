@@ -10,7 +10,7 @@
 | 単体テスト(画面) | Vitest | 244 件 | すべて合格(ES2017 の書き方の確認を含む) |
 | 結合テスト | Playwright | 52 件 | すべて合格(integration-test-spec.md) |
 | システムテスト | Playwright・pytest(Oracle) | 自動 7 件 + Oracle で pytest 259 件 | PC 操作を削除する前(2026-11-24)はすべて合格。削除後は未実施(system-test-spec.md) |
-| 実機確認 | 手動 | 2 項目 | 未実施(device-checklist.md) |
+| 実機確認 | 手動 | 4 項目 | 未実施。cloud モードの DC-16・17 は、使えるテレビがなく実施しない(device-checklist.md) |
 | 脆弱性の確認(SEC-17) | pip-audit・npm audit | — | 0 件(2026-11-24) |
 
 ## 見つかった不具合
