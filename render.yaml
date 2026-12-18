@@ -1,9 +1,11 @@
-# 公開デモ(demo モード)を Render に置くための設定(設計書 2.2「Docker が動くホスティング(Render 等)」)
+# Render に置くための設定(設計書 2.2「Docker が動くホスティング(Render 等)」)
 #
 # Render の画面で New → Blueprint → この GitHub リポジトリを選ぶと、この内容でサービスができる。
 # - HTTPS は Render が行い、HTTP は HTTPS に転送される(SEC-15。アプリは HSTS を返す)
+# - demo・cloud では開発用 API と /docs を出さない(SEC-10)
+#
+# python-homehub-demo(公開デモ。誰でも操作できる)
 # - DB はコンテナの中の SQLite(再起動で初期データに戻る)。家電・シーン・通知は 1 時間ごとにも戻る(SEC-11)
-# - demo では開発用 API と /docs を出さない(SEC-10)
 services:
   - type: web
     name: python-homehub-demo
@@ -15,3 +17,28 @@ services:
     envVars:
       - key: APP_MODE
         value: demo
+
+  # python-homehub(cloud モード。持ち主が承認した端末だけが使える。設計書 5.6)
+  # - DB は Oracle Cloud の Autonomous AI Database(設計書 6.5)。起動のたびに表を確かめる(作ってあれば何もしない)
+  # - sync: false の値は、リポジトリに入れず、Render の画面で入れる
+  # - ウォレットの tnsnames.ora と ewallet.pem は、Render の画面の Secret Files に置く(/etc/secrets/ に入る)
+  - type: web
+    name: python-homehub
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: APP_MODE
+        value: cloud
+      - key: ORACLE_WALLET_DIR
+        value: /etc/secrets
+      - key: OWNER_PASSPHRASE_HASH
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: ORACLE_WALLET_PASSWORD
+        sync: false
