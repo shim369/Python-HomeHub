@@ -6,7 +6,7 @@ A home hub you control from your TV's web browser and your phone.
 The lights, air conditioner, curtain and doorbell are simulated, so no real appliances move.
 The user interface is in Japanese.
 
-**Demo:** <https://python-homehub-demo.onrender.com/tv/>. Anyone can use it, and it resets every hour. It runs on a free plan, so the first load can take about 30 seconds.
+**Demo:** <https://python-homehub-demo.onrender.com/tv/>. The demo is currently suspended and may not respond. Screenshots are below. When it runs, anyone can use it, and it resets every hour. It is on a free plan, so the first load can take about 30 seconds.
 
 - **TV screen:** a 10-foot UI you drive with only the remote control (arrow keys, OK, Back and the four colour buttons).
 - **Phone screen:** appliance controls with detail panels. You can add it to the home screen (PWA).
