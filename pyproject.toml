@@ -3,6 +3,7 @@ name = "python-homehub"
 version = "0.1.0"
 description = "TVのブラウザでリモコン操作するスマートホームアプリ"
 requires-python = ">=3.12,<3.13"
+license = "MIT"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.165.0",

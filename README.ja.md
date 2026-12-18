@@ -177,3 +177,8 @@ TEST_DATABASE_URL='oracle+oracledb://homehub:homehub-dev@localhost:1521/?service
 ```
 
 スマホの実機での確認は手で行います(docs/test/device-checklist.md)。結果は docs/test/report.md にまとめています。
+
+## ライセンス
+
+ソースコードは [MIT License](LICENSE) で公開しています。
+同梱のフォント(Saira Extra Condensed・Zen Kaku Gothic New)は SIL Open Font License 1.1 です。ライセンスの文書は、フォントと同じ場所(web/shared/fonts/・web/tv/fonts/)にあります。

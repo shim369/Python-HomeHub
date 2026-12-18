@@ -180,3 +180,8 @@ Checks on real phones are done by hand (docs/test/device-checklist.md). Results 
 ## Documentation
 
 The specification is [docs/design.md](docs/design.md), the detailed design document. It is in Japanese and takes precedence over the code. To read the code, start with [docs/code-reading-guide.md](docs/code-reading-guide.md).
+
+## License
+
+The source code is released under the [MIT License](LICENSE).
+The bundled fonts (Saira Extra Condensed and Zen Kaku Gothic New) are under the SIL Open Font License 1.1. Their license files sit next to the fonts in web/shared/fonts/ and web/tv/fonts/.
