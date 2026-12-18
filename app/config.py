@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     #: 持ち主の合言葉のハッシュ(cloud モードで必須。作り方は app/passphrase.py)
     owner_passphrase_hash: str = ""
     database_url: str = f"sqlite:///{BASE_DIR / 'homehub.db'}"
+    #: DB のパスワード。URL に書くと記号を書き換える必要があるため、別に渡せるようにする(Oracle)
+    database_password: str = ""
+    #: Oracle のウォレット(tnsnames.ora と ewallet.pem)を置いたフォルダ。Autonomous AI Database 用
+    oracle_wallet_dir: str = ""
+    oracle_wallet_password: str = ""
     weather_latitude: float = 35.6895
     weather_longitude: float = 139.6917
 

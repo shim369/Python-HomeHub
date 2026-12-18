@@ -7,11 +7,14 @@ from sqlalchemy import engine_from_config, pool
 
 from app.config import get_settings
 from app.db.models import Base
+from app.db.session import engine_from_settings
 
 config = context.config
 
-# テストなどから sqlalchemy.url を渡されたときはそれを優先する
-if not config.get_main_option("sqlalchemy.url"):
+# テストなどから sqlalchemy.url を渡されたときはそれを優先する。
+# 渡されなければ設定(環境変数)の接続先を使う
+FROM_SETTINGS = not config.get_main_option("sqlalchemy.url")
+if FROM_SETTINGS:
     config.set_main_option("sqlalchemy.url", get_settings().database_url)
 
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
@@ -35,11 +38,15 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """DB に接続して、マイグレーションを実行する。"""
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    if FROM_SETTINGS:
+        # パスワードとウォレットも設定から渡す(app/db/session.py)
+        connectable = engine_from_settings(get_settings(), poolclass=pool.NullPool)
+    else:
+        connectable = engine_from_config(
+            config.get_section(config.config_ini_section, {}),
+            prefix="sqlalchemy.",
+            poolclass=pool.NullPool,
+        )
     with connectable.connect() as connection:
         context.configure(
             connection=connection, target_metadata=target_metadata, render_as_batch=True

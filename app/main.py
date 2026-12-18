@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.clients.weather import WeatherClient
 from app.config import BASE_DIR, Settings, get_settings
-from app.db.session import make_engine, make_session_factory
+from app.db.session import engine_from_settings, make_session_factory
 from app.errors import register_error_handlers
 from app.logging_config import register_access_log, setup_logging
 from app.routers import (
@@ -68,7 +68,7 @@ def create_app(
     settings = settings or get_settings()
     setup_logging()
 
-    session_factory = make_session_factory(make_engine(settings.database_url))
+    session_factory = make_session_factory(engine_from_settings(settings))
     broker = EventBroker()
 
     @asynccontextmanager

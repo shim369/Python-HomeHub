@@ -71,6 +71,7 @@ Nov 18, 2026 · @Shim
 | 1.21 | 2026-12-17 | スマホのカーテンの「開ける」「閉める」ボタンを、照明・エアコンと同じ形のスイッチに変えた(3.5)(Issue #61) |
 | 1.22 | 2026-12-17 | 公開環境で、持ち主が承認した端末だけが操作できる動作モード `cloud` を追加した。テレビに出した6桁のコードをスマホで承認してつなぐ(1.2・1.3・3.1・3.2・3.5・5.1〜5.3・5.6・6.2・8.1・10章)。SC-11〜13、API-19〜25、SEC-18・19、PAIRED\_CLIENTSのKIND・ROLE\_CD・EXPIRES\_ATを追加。既存の2つのモードの使い方は変えていない。保存先をOracle Cloudにする設定は、次の版で定める(Issue #60) |
 | 1.23 | 2026-12-17 | スマホ画面のカードの並びと見た目を作り直した。部屋の見出しをなくして部屋名をカードに入れ、明るさ・設定温度・開き具合をカードで直接変えられるようにした。シーンを画面の下に固定し、ドアホンが鳴ったら一番上に来客の表示を出す(3.5)(Issue #62) |
+| 1.24 | 2026-12-18 | cloudモードの保存先を、Oracle Cloudの Autonomous AI Database(Always Free)にした。ウォレットで接続し、パスワードは接続先のURLと別の環境変数で渡す(2.2・6.5)。HomeHub専用のDBユーザーを使い、管理者(ADMIN)ではつながない(10.1 SEC-20)(Issue #未起票) |
 
 ## 2. システム構成
 
@@ -90,10 +91,10 @@ TVとスマホは同じREST APIを使う別々の画面で、どちらかで操�
 | スマホ画面 | HTML5 / CSS / JavaScript + Web App Manifest・apple-touch-icon | アプリを配布せずにホーム画面から開ける |
 | API | Python 3.12 / FastAPI / Pydantic | 型付きで入力チェックでき、OpenAPIを自動で出せる |
 | DBアクセス | SQLAlchemy 2.x / Alembic | SQLiteとOracleを同じコードで扱える |
-| DB | SQLite(開発・local) / Oracle AI Database 26ai Free(動作確認、Docker) | 案件の環境がOracleのため |
+| DB | SQLite(開発・local・demo) / Oracle AI Database 26ai Free(動作確認、Docker) / Oracle Autonomous AI Database 26ai(cloud、Oracle Cloud の Always Free) | 案件の環境がOracleのため。cloudは公開先(Render)の再起動でファイルが消えるため、外のDBに保存する。公開先と同じ地域(シンガポール)に置く |
 | テスト | pytest / Vitest / Playwright | 9章 |
 | 開発支援 | GitHub / GitHub Issues / GitHub Copilot | 案件の環境に合わせる |
-| 実行環境 | local:家の中のPCで直接起動(uv) / demo:Dockerが動くホスティング(Render等)で公開 | localはPINの発行をPC自身からだけ受け付けるため、コンテナを通さない。Vercelはサーバーレスで、常駐する処理(シミュレータ・SSE・メモリ上のPIN)に向かないため使わない |
+| 実行環境 | local:家の中のPCで直接起動(uv) / demo・cloud:Dockerが動くホスティング(Render等)で公開。cloudはウォレット(tnsnames.ora・ewallet.pem)を公開先の秘密のファイルとして置く | localはPINの発行をPC自身からだけ受け付けるため、コンテナを通さない。Vercelはサーバーレスで、常駐する処理(シミュレータ・SSE・メモリ上のPIN)に向かないため使わない |
 
 ### 2.3 ディレクトリ構成
 
@@ -464,7 +465,7 @@ localモードだけで登録し、demo・cloudモードでは登録しない(SE
 
 ## 6. データベース設計
 
-テーブルは8つ。SQLAlchemyで定義し、開発とlocalモードはSQLite、動作確認はOracle AI Database 26ai Free(Docker)で行う。どちらでも同じコードで動くよう、型と名前はOracle側に合わせる。
+テーブルは8つ。SQLAlchemyで定義し、開発とlocal・demoモードはSQLite、動作確認はOracle AI Database 26ai Free(Docker)、cloudモードはOracle Cloud の Autonomous AI Database で行う。どちらでも同じコードで動くよう、型と名前はOracle側に合わせる。
 
 ### 6.1 テーブル一覧と関連
 
@@ -562,6 +563,19 @@ ROOMS・SCENES・SETTINGSの列定義は `docs/db/tables.md` に同じ形式で�
 | 家電 | light-living(リビングの照明。OFF・明るさ100%)、ac-living(リビングのエアコン。OFF・冷房・26.0℃・室温27.5℃)、curtain-bedroom(寝室のカーテン。開き具合100%)、doorbell-living(ドアホン。リビング) |
 | シーン | good-night(おやすみ):照明OFF・カーテンを閉める。away(外出):照明OFF・エアコンOFF・カーテンを閉める。movie(映画モード):照明ON・明るさ30%・カーテンを閉める |
 | 表示設定 | 文字サイズ標準、ハイコントラストOFF、動きを減らすOFF |
+
+### 6.5 接続の設定
+
+| 環境変数 | 内容 |
+| --- | --- |
+| DATABASE\_URL | 接続先。cloudは `oracle+oracledb://HOMEHUB_APP@<名前>_tp`(名前はウォレットの tnsnames.ora にある) |
+| DATABASE\_PASSWORD | DBのパスワード。URLに書くと記号を書き換える必要があるため、別に渡せるようにする |
+| ORACLE\_WALLET\_DIR | ウォレット(tnsnames.ora・ewallet.pem)を置いたフォルダ |
+| ORACLE\_WALLET\_PASSWORD | ウォレットのパスワード |
+
+- 接続先は、短い処理を多く同時に行う `_tp` を使う
+- Oracleでは、使う前に接続が生きているか確かめ、30分で接続を作り直す(クラウドのDBは、使っていない接続を切ることがあるため)
+- DBユーザーは HOMEHUB\_APP とし、CREATE SESSION・CREATE TABLE・CREATE SEQUENCE と、表領域 DATA の1GBだけを与える
 
 ## 7. 家電シミュレータ・外部連携設計
 
@@ -725,6 +739,7 @@ ROOMS・SCENES・SETTINGSの列定義は `docs/db/tables.md` に同じ形式で�
 
 | SEC-18 | 合言葉の総当たり・漏えい(cloud) | 合言葉は16文字以上。入力はIPごとに1分5回、全体で1時間30回まで(接続元のIPは偽れるため、全体でも数える)。上限に達しても、つないだ端末はそのまま使える。ハッシュ(scrypt)だけを環境変数で渡す | app/passphrase.py、app/routers/auth.py |
 | SEC-19 | 承認していない端末の操作、認証情報の盗み出し(cloud) | 承認した端末のトークンを必須にする。トークンは画面のJavaScriptから読めないCookieに入れ、DBにはハッシュだけを保存する。画面に出るコードだけでは接続できない。更新系APIではOriginが同じホストか確かめる。承認の前に「目の前の画面と同じコードのときだけ」と注意を出す | app/security.py、app/services/device\_auth.py |
+| SEC-20 | DBの認証情報の漏えい(cloud) | DBには HomeHub 専用のユーザーでつなぎ、管理者ではつながない(6.5)。DBのパスワードとウォレットは公開先の秘密の設定に置き、リポジトリに入れない。通信はウォレットによる相互TLS(mTLS)で暗号化する | app/db/session.py、README |
 
 ### 10.2 プライバシーに関わる扱い
 

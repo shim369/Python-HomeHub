@@ -212,3 +212,49 @@ def test_oracle_ddl_types():
 
     clients = str(CreateTable(models.PairedClient.__table__).compile(dialect=oracle.dialect()))
     assert '"TOKEN_HASH" CHAR(64)' in clients
+
+
+def _engine_args(monkeypatch, url, **kwargs):
+    """make_engine が create_engine に渡す値を返す(DB にはつながない)。"""
+    seen = {}
+
+    def fake(database_url, **kw):
+        seen.update(kw, url=database_url)
+
+    monkeypatch.setattr("app.db.session.create_engine", fake)
+    make_engine(url, **kwargs)
+    return seen
+
+
+def test_oracle_wallet_and_password_are_passed(monkeypatch):
+    """Oracle:パスワードとウォレットを接続に渡し、切れた接続を使わない設定にする(設計書 2.2)。"""
+    seen = _engine_args(
+        monkeypatch,
+        "oracle+oracledb://HOMEHUB_APP@homehub_low",
+        database_password="p@ss:/word",
+        wallet_dir="/etc/secrets",
+        wallet_password="w",
+    )
+    assert seen["connect_args"] == {
+        "password": "p@ss:/word",
+        "config_dir": "/etc/secrets",
+        "wallet_location": "/etc/secrets",
+        "wallet_password": "w",
+    }
+    assert seen["pool_pre_ping"] is True
+    assert seen["pool_recycle"] == 1800
+
+
+def test_oracle_without_wallet_keeps_url_only(monkeypatch):
+    """Oracle(Docker):ウォレットもパスワードもなければ、URL だけで接続する。"""
+    seen = _engine_args(
+        monkeypatch, "oracle+oracledb://homehub:homehub-dev@oracle:1521/?service_name=FREEPDB1"
+    )
+    assert seen["connect_args"] == {}
+
+
+def test_sqlite_ignores_oracle_settings(monkeypatch):
+    """SQLite:Oracle 用の設定は使わない。"""
+    seen = _engine_args(monkeypatch, "sqlite:///x.db", database_password="p", wallet_dir="/w")
+    assert seen["connect_args"] == {"check_same_thread": False}
+    assert "pool_pre_ping" not in seen

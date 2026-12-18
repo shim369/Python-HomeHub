@@ -92,6 +92,24 @@ APP_MODE=cloud OWNER_PASSPHRASE_HASH='scrypt:…' uv run uvicorn app.main:app
 
 手元で試すときは http://localhost:8000/tv/ を開いてください(HTTPS ではない IP アドレスでは、接続を保存できません)。
 
+### Oracle Cloud につなぐ(cloud モード)
+
+cloud モードは、データを Oracle Cloud の Autonomous AI Database(Always Free)に保存します(設計書 6.5)。
+ウォレットとパスワードは、プロジェクトの外に置いてください(例:`~/homehub-wallet/`)。
+
+```sh
+# ~/homehub-wallet/homehub.env(リポジトリに入れない)
+DATABASE_URL=oracle+oracledb://HOMEHUB_APP@<名前>_tp     # <名前> はウォレットの tnsnames.ora にある
+ORACLE_WALLET_DIR=/Users/<自分>/homehub-wallet
+DATABASE_PASSWORD='…'
+ORACLE_WALLET_PASSWORD='…'
+```
+
+```sh
+set -a; . ~/homehub-wallet/homehub.env; set +a
+uv run alembic upgrade head          # 表と初期データを作る
+```
+
 ### 公開(Render)
 
 render.yaml に設定があります。Render の画面で New → Blueprint → このリポジトリを選ぶと、
