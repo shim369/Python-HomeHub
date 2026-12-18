@@ -1,145 +1,182 @@
 # Python-HomeHub
 
-家のテレビ(TV のブラウザ)とスマホから、家電を操作するホームハブです。
-照明・エアコン・カーテン・ドアホンはシミュレーションです(実物の家電は動きません)。
+English | [日本語](README.ja.md)
 
-- TV 画面:リモコン(上下左右・決定・戻る・カラーボタン)だけで操作する 10 フィート UI
-- スマホ画面:同じ Wi-Fi のスマホで、TV に出た PIN を入れて接続するリモコン(PWA)
-- サーバ:Python(FastAPI)。REST API と SSE(状態の変化をすぐ画面に届ける)
+A home hub you control from your TV's web browser and your phone.
+The lights, air conditioner, curtain and doorbell are simulated, so no real appliances move.
+The user interface is in Japanese.
 
-仕様は [docs/design.md](docs/design.md)(詳細設計書)が正です。コードを読むときは [docs/code-reading-guide.md](docs/code-reading-guide.md) から始めてください。
+**Demo:** <https://python-homehub-demo.onrender.com/tv/>. Anyone can use it, and it resets every hour. It runs on a free plan, so the first load can take about 30 seconds.
 
-## 構成
+- **TV screen:** a 10-foot UI you drive with only the remote control (arrow keys, OK, Back and the four colour buttons).
+- **Phone screen:** appliance controls with detail panels. You can add it to the home screen (PWA).
+- **Server:** Python (FastAPI), with a REST API and Server-Sent Events that push every change to the screens at once.
+- **Cloud mode:** when the hub is on the internet, only devices the owner approves can use it. The TV shows a 6-digit code, and the owner approves it on their phone.
 
-```
- TV のブラウザ(/tv/)            スマホ(/remote/)
- web/tv/js/*                     web/remote/js/*
-        │   web/shared/js/api.js(REST・SSE)・store.js(状態)
-        ▼
- ┌──────────────── FastAPI(app/main.py)────────────────┐
- │ security.py   LAN 内だけ・スマホはトークン・回数制限・CSP │
- │ routers/      API-01〜18(/api/v1/...)と SSE           │
- │ services/     状態の変更・保存・履歴・SSE への配信       │
- │ drivers/      家電ごとの状態の計算(シミュレータ)        │
- │ db/           SQLAlchemy(SQLite。Oracle にも対応する型) │
- │ clients/      天気(Open-Meteo)                       │
- └──────────────────────────────────────────────────────┘
-```
+## Screenshots
 
-| 場所 | 中身 |
+| TV: home | TV: appliance control |
 | --- | --- |
-| app/ | サーバ(Python 3.12・FastAPI・SQLAlchemy 2・Alembic) |
-| web/tv/ | TV 画面。ビルドなしの ES2017(ES modules)。フォーカス管理は js/focus.js |
-| web/remote/ | スマホ画面(SC-09 リモコン・SC-10 ペアリング)。manifest と icon でホーム画面に追加できる |
-| web/shared/js/ | TV とスマホで共通の API の呼び出し・状態・DOM の部品 |
-| tests/ | pytest(サーバ)、Vitest(画面。tests/web/)、Playwright(結合テスト tests/e2e/・システムテスト tests/system/) |
-| Dockerfile・docker-compose.yml・render.yaml | demo モードのコンテナ、demo + Oracle の動作確認、公開先(Render)の設定 |
-| docs/ | 設計書、仮で決めたことの一覧(questions.md)、コードを読む順番、テスト仕様書と報告(test/) |
+| ![TV home screen with the clock, weather, room tabs, appliance cards and scenes](docs/images/tv-home.png) | ![TV control screen for the air conditioner, showing power, mode and set temperature](docs/images/tv-device.png) |
 
-## 動かす
+| Phone: remote | Phone: detail panel | Phone: approving a device |
+| --- | --- | --- |
+| <img src="docs/images/phone-remote.png" width="240" alt="Phone remote with appliance cards and scene buttons fixed at the bottom"> | <img src="docs/images/phone-sheet.png" width="240" alt="Air conditioner panel with set temperature and mode"> | <img src="docs/images/phone-approve.png" width="240" alt="Screen where the owner enters the code shown on the TV and approves it"> |
 
-必要なもの:[uv](https://docs.astral.sh/uv/)(Python 3.12 も入れてくれる)、Node.js(画面のテストだけに使う)
+| TV: connection code (cloud mode) |
+| --- |
+| ![TV that is not connected yet, showing a 6-digit code and the URL to open on the phone](docs/images/tv-connect.png) |
+
+## Modes
+
+| Mode | Where it runs | Who can operate it | Database |
+| --- | --- | --- | --- |
+| `local` | A PC at home | Phones paired with the PIN shown on the TV (same Wi-Fi) | SQLite |
+| `demo` | Public demo | Anyone (resets every hour) | SQLite (inside the container) |
+| `cloud` | On the internet, for your own use | Only the TVs and phones the owner approves | Oracle Cloud (Autonomous AI Database) |
+
+## Architecture
+
+```
+ TV browser (/tv/)               Phone (/remote/)
+ web/tv/js/*                     web/remote/js/*
+        │   web/shared/js/api.js (REST, SSE) · store.js (state)
+        ▼
+ ┌──────────────── FastAPI (app/main.py) ────────────────┐
+ │ security.py   client checks, tokens, rate limits, CSP  │
+ │ routers/      API-01 to API-25 (/api/v1/...) and SSE   │
+ │ services/     state changes, storage, history, SSE     │
+ │ drivers/      per-appliance state (the simulator)      │
+ │ db/           SQLAlchemy (SQLite, Oracle-compatible)   │
+ │ clients/      weather (Open-Meteo)                     │
+ └────────────────────────────────────────────────────────┘
+```
+
+| Path | Contents |
+| --- | --- |
+| app/ | Server (Python 3.12, FastAPI, SQLAlchemy 2, Alembic) |
+| web/tv/ | TV screen. Plain ES2017 with ES modules and no build step. Focus handling is in js/focus.js |
+| web/remote/ | Phone screen (remote, pairing, login, device management). Has a manifest and icons for the home screen |
+| web/shared/js/ | API calls, state and DOM helpers shared by the TV and the phone |
+| tests/ | pytest (server), Vitest (screens, tests/web/), Playwright (integration tests in tests/e2e/, system tests in tests/system/) |
+| Dockerfile, docker-compose.yml, render.yaml | Container, demo + Oracle setup for checks, and the Render settings (demo and cloud) |
+| docs/ | Design document, open questions, a guide to reading the code, and test specifications and reports (in Japanese) |
+
+## Getting started
+
+You need [uv](https://docs.astral.sh/uv/), which also installs Python 3.12, and Node.js, which is only used for the screen tests.
 
 ```sh
 cp .env.example .env
-uv sync                                   # 依存関係のインストール
-uv run alembic upgrade head               # DB(homehub.db)の作成と初期データ
-uv run uvicorn app.main:app --reload      # 起動
+uv sync                                   # install dependencies
+uv run alembic upgrade head               # create the database (homehub.db) and initial data
+uv run uvicorn app.main:app --reload      # start the server
 ```
 
-- TV 画面:<http://localhost:8000/tv/>(キーボードの矢印・Enter・Backspace(または Esc)がリモコンの代わり。R/G/Y/B がカラーボタン)
-- API の一覧:<http://localhost:8000/docs>
+- **TV screen:** <http://localhost:8000/tv/>. On a keyboard, the arrow keys, Enter and Backspace (or Esc) stand in for the remote, and R, G, Y and B are the colour buttons.
+- **API reference:** <http://localhost:8000/docs>
 
-### スマホをつなぐ
+### Connecting a phone (local mode)
 
-1. サーバを LAN から見えるように起動する:`uv run uvicorn app.main:app --host 0.0.0.0`
-2. TV 画面で「設定」(黄色のボタン)→「スマホを接続」を選ぶ。6 桁の PIN と URL が出る(5 分で期限切れ)
-3. スマホ(同じ Wi-Fi)で URL を開き、PIN を入れて「接続」
-4. Safari の共有ボタン →「ホーム画面に追加」で、アプリのように開ける
+1. Start the server so that it can be reached from your LAN: `uv run uvicorn app.main:app --host 0.0.0.0`
+2. On the TV screen, open Settings (yellow button) and choose 「スマホを接続」 (Connect a phone). A 6-digit PIN and a URL appear. They expire in 5 minutes.
+3. On a phone on the same Wi-Fi, open the URL, enter the PIN and tap 「接続」 (Connect).
+4. In Safari, tap Share, then Add to Home Screen, to open it like an app.
 
-接続したスマホは TV の設定画面で確認・解除できます。解除されたスマホは次の操作で PIN の入力画面に戻ります。
+Connected phones are listed on the TV's Settings screen, where you can remove them. A removed phone returns to the PIN screen on its next action.
 
-### 開発用の API(demo モードでは使えない)
+### Development APIs (not available in demo or cloud mode)
 
 ```sh
-curl -X POST localhost:8000/api/v1/dev/doorbell/ring                       # ドアホンを鳴らす(TV に割り込み通知)
+curl -X POST localhost:8000/api/v1/dev/doorbell/ring                       # ring the doorbell (alert on the TV)
 curl -X PUT localhost:8000/api/v1/dev/devices/ac-living/online \
-     -H 'Content-Type: application/json' -d '{"online": false}'           # 家電をオフラインにする
-curl -X POST localhost:8000/api/v1/dev/reset                               # すべてを初期状態に戻す
+     -H 'Content-Type: application/json' -d '{"online": false}'           # take an appliance offline
+curl -X POST localhost:8000/api/v1/dev/reset                               # reset everything
 ```
 
-## demo モード・Docker・Oracle
+## Demo mode, Docker and Oracle
 
-`APP_MODE=demo` は公開デモ用です。ペアリングなしで誰でも操作できます。
-開発用 API と /docs は出さず、家電・シーン・通知を 1 時間ごとに初期状態に戻し、HSTS を返します(SEC-10・11・15)。
+`APP_MODE=demo` is for the public demo. Anyone can use it without pairing.
+It hides the development APIs and /docs, resets appliances, scenes and notifications every hour, and sends HSTS.
 
 ```sh
-docker compose up --build -d        # demo + Oracle AI Database 26ai Free(初回は Oracle の起動に1〜2分)
+docker compose up --build -d        # demo + Oracle AI Database 26ai Free (Oracle takes 1 to 2 minutes the first time)
 open http://localhost:8080/tv/
-docker compose down -v              # 止めて、Oracle のデータも消す
+docker compose down -v              # stop, and delete the Oracle data
 ```
 
-local モードはコンテナでは動かしません(PIN の発行を、サーバを動かしている PC 自身からだけ受け付けるため)。
+Local mode does not run in a container, because it accepts PIN requests only from the PC running the server.
 
-### cloud モード(承認した端末だけが使える)
+### Cloud mode (approved devices only)
 
-`APP_MODE=cloud` は、公開環境で自分が使うためのモードです。テレビに出た6桁のコードを、持ち主のスマホで承認してつなぎます(設計書 5.6)。
+`APP_MODE=cloud` is for running the hub on the internet for your own use. The owner signs in on their phone with a passphrase. Any other TV or phone shows a 6-digit code, and the owner approves it on their phone. A device can stay connected for 4 hours, for 24 hours, or until it is removed.
 
 ```sh
-uv run python -m app.passphrase     # 持ち主の合言葉(16文字以上)からハッシュを作る
+uv run python -m app.passphrase     # make a hash from the owner's passphrase (16 characters or more)
 APP_MODE=cloud OWNER_PASSPHRASE_HASH='scrypt:…' uv run uvicorn app.main:app
 ```
 
-手元で試すときは http://localhost:8000/tv/ を開いてください(HTTPS ではない IP アドレスでは、接続を保存できません)。
+To try it locally, open <http://localhost:8000/tv/>. Over plain HTTP, the browser can keep the connection only on `localhost`.
 
-### Oracle Cloud につなぐ(cloud モード)
+### Connecting to Oracle Cloud (cloud mode)
 
-cloud モードは、データを Oracle Cloud の Autonomous AI Database(Always Free)に保存します(設計書 6.5)。
-ウォレットとパスワードは、プロジェクトの外に置いてください(例:`~/homehub-wallet/`)。
+Cloud mode stores its data in Oracle Cloud's Autonomous AI Database (Always Free).
+Keep the wallet and the passwords outside the project, for example in `~/homehub-wallet/`.
 
 ```sh
-# ~/homehub-wallet/homehub.env(リポジトリに入れない)
-DATABASE_URL=oracle+oracledb://HOMEHUB_APP@<名前>_tp     # <名前> はウォレットの tnsnames.ora にある
-ORACLE_WALLET_DIR=/Users/<自分>/homehub-wallet
+# ~/homehub-wallet/homehub.env (never commit this file)
+DATABASE_URL=oracle+oracledb://HOMEHUB_APP@<name>_tp     # <name> is in the wallet's tnsnames.ora
+ORACLE_WALLET_DIR=/Users/<you>/homehub-wallet
 DATABASE_PASSWORD='…'
 ORACLE_WALLET_PASSWORD='…'
 ```
 
 ```sh
 set -a; . ~/homehub-wallet/homehub.env; set +a
-uv run alembic upgrade head          # 表と初期データを作る
+uv run alembic upgrade head          # create the tables and initial data
 ```
 
-### 公開(Render)
+Use a dedicated database user, not ADMIN. It needs only CREATE SESSION, CREATE TABLE, CREATE SEQUENCE and a quota on the DATA tablespace.
 
-render.yaml に設定があります。Render の画面で New → Blueprint → このリポジトリを選ぶと、
-Dockerfile からデモが立ち上がります(HTTPS は Render が行う。DB はコンテナの中の SQLite)。
+### Deploying (Render)
 
-## セキュリティの前提
+render.yaml defines two services. In Render, choose New, then Blueprint, then this repository. Render builds both services from the Dockerfile and handles HTTPS.
 
-local モードは家の中だけで使う前提の作りです。インターネットに公開しないでください(公開してよいのは demo と cloud モードだけ)。
+- **python-homehub-demo:** demo mode. The database is SQLite inside the container.
+- **python-homehub:** cloud mode. Enter the passphrase hash, database URL, database password and wallet password in the Render dashboard. Upload the wallet's `tnsnames.ora` and `ewallet.pem` as Secret Files. None of these go into the repository.
 
-- LAN(10.0.0.0/8・172.16.0.0/12・192.168.0.0/16)と localhost 以外からの接続は 403
-- localhost(サーバを動かしている PC)以外からの API は、ペアリングで受け取ったトークンが必要
-- 通信は HTTP なので、同じ Wi-Fi の人にはトークンが見えます。信頼できる家庭の Wi-Fi でだけ使ってください
-- PIN の入力は 1 分に 5 回まで、状態を変える操作は 1 分に 120 回まで
+## Security
 
-## テスト
+Local mode is built for use inside your home. Do not put it on the internet, and do not open ports on your router for it. Only demo and cloud modes are meant to be public.
+
+- **local:** connections from outside the LAN (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) and localhost are refused with 403.
+- **local:** API calls from anywhere other than localhost (the PC running the server) need the token received when pairing.
+- **local:** traffic is plain HTTP, so anyone on the same Wi-Fi can see the token. Use it only on a home Wi-Fi network you trust.
+- **cloud:** the token of an approved device is kept in a cookie that page scripts cannot read. The passphrase must be 16 characters or more, and the server stores only its hash.
+- **Rate limits:** PIN entry is limited to 5 times a minute. Passphrase entry is limited to 5 times a minute, and 30 times an hour in total. Actions that change state are limited to 120 times a minute.
+
+See chapter 10 of the design document (SEC-01 to SEC-20) for details.
+
+## Tests
 
 ```sh
-uv run pytest                                          # サーバ(分岐カバレッジ付き)
-uv run ruff check . && uv run ruff format --check .    # 書き方の確認
-npm install && npm test                                # 画面(Vitest・jsdom。ES2017 の書き方の確認を含む)
-npx playwright install chromium                        # 結合テストのブラウザ(初回のみ)
-npx playwright test                                    # 結合テスト(サーバを自動で起動する)
-npx playwright test -c playwright.system.config.js     # システムテスト(先に docker compose up)
-uvx pip-audit -r <(uv export --frozen --no-hashes)     # 依存ライブラリの脆弱性(SEC-17)
+uv run pytest                                          # server (with branch coverage)
+uv run ruff check . && uv run ruff format --check .    # lint and format
+npm install && npm test                                # screens (Vitest and jsdom, including an ES2017 syntax check)
+npx playwright install chromium                        # browser for the integration tests (first time only)
+npx playwright test                                    # integration tests (start the servers automatically)
+npx playwright test -c playwright.system.config.js     # system tests (run docker compose up first)
+uvx pip-audit -r <(uv export --frozen --no-hashes)     # known vulnerabilities in dependencies
 ```
 
-サーバのテストを Oracle に向けるときは、docker compose で Oracle を起動してから:
+To run the server tests against Oracle, start Oracle with docker compose, then run:
 
 ```sh
 TEST_DATABASE_URL='oracle+oracledb://homehub:homehub-dev@localhost:1521/?service_name=FREEPDB1' uv run pytest --no-cov
 ```
 
-スマホの実機での確認は手で行います(docs/test/device-checklist.md)。結果は docs/test/report.md にまとめています。
+Checks on real phones are done by hand (docs/test/device-checklist.md). Results are in docs/test/report.md.
+
+## Documentation
+
+The specification is [docs/design.md](docs/design.md), the detailed design document. It is in Japanese and takes precedence over the code. To read the code, start with [docs/code-reading-guide.md](docs/code-reading-guide.md).
