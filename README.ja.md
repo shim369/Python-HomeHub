@@ -38,20 +38,35 @@
 
 ## 構成
 
+```mermaid
+flowchart TB
+  tv["TV のブラウザ<br>/tv/ · web/tv/js"]
+  phone["スマホ<br>/remote/ · web/remote/js"]
+  shared["web/shared/js<br>api.js(REST・SSE)· store.js(状態)"]
+  tv --> shared
+  phone --> shared
+  subgraph server["FastAPI(app/main.py)"]
+    security["security.py<br>接続元・トークン・回数制限"] --> routers["routers/<br>API-01〜25"]
+    routers --> services["services/<br>状態の変更・保存・履歴"]
+    services --> drivers["drivers/<br>家電のシミュレータ"]
+    services --> db["db/<br>SQLAlchemy"]
+    services --> clients["clients/<br>天気"]
+  end
+  shared -- "REST /api/v1" --> security
+  services -. "SSE(変化をすぐ届ける)" .-> shared
+  db --> sqlite[("SQLite<br>local・demo")]
+  db --> oracle[("Oracle<br>cloud")]
+  clients --> meteo["Open-Meteo"]
 ```
- TV のブラウザ(/tv/)            スマホ(/remote/)
- web/tv/js/*                     web/remote/js/*
-        │   web/shared/js/api.js(REST・SSE)・store.js(状態)
-        ▼
- ┌──────────────── FastAPI(app/main.py)────────────────┐
- │ security.py   接続元・トークン・回数制限・CSP・Origin    │
- │ routers/      API-01〜25(/api/v1/...)と SSE           │
- │ services/     状態の変更・保存・履歴・SSE への配信       │
- │ drivers/      家電ごとの状態の計算(シミュレータ)        │
- │ db/           SQLAlchemy(SQLite。Oracle にも対応する型) │
- │ clients/      天気(Open-Meteo)                       │
- └──────────────────────────────────────────────────────┘
-```
+
+| 部分 | 役割 |
+| --- | --- |
+| security.py | 接続元・トークン・回数制限・CSP・Origin の確認 |
+| routers/ | API-01〜25(/api/v1/...)と SSE |
+| services/ | 状態の変更・保存・履歴・SSE への配信 |
+| drivers/ | 家電ごとの状態の計算(シミュレータ) |
+| db/ | SQLAlchemy のモデルとマイグレーション。型は Oracle に合わせる |
+| clients/ | 天気(Open-Meteo) |
 
 | 場所 | 中身 |
 | --- | --- |

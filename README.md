@@ -37,20 +37,35 @@ The user interface is in Japanese.
 
 ## Architecture
 
+```mermaid
+flowchart TB
+  tv["TV browser<br>/tv/ · web/tv/js"]
+  phone["Phone<br>/remote/ · web/remote/js"]
+  shared["web/shared/js<br>api.js (REST, SSE) · store.js (state)"]
+  tv --> shared
+  phone --> shared
+  subgraph server["FastAPI (app/main.py)"]
+    security["security.py<br>client checks · tokens · rate limits"] --> routers["routers/<br>API-01 to API-25"]
+    routers --> services["services/<br>state · storage · history"]
+    services --> drivers["drivers/<br>appliance simulator"]
+    services --> db["db/<br>SQLAlchemy"]
+    services --> clients["clients/<br>weather"]
+  end
+  shared -- "REST /api/v1" --> security
+  services -. "SSE (live updates)" .-> shared
+  db --> sqlite[("SQLite<br>local · demo")]
+  db --> oracle[("Oracle<br>cloud")]
+  clients --> meteo["Open-Meteo"]
 ```
- TV browser (/tv/)               Phone (/remote/)
- web/tv/js/*                     web/remote/js/*
-        │   web/shared/js/api.js (REST, SSE) · store.js (state)
-        ▼
- ┌──────────────── FastAPI (app/main.py) ────────────────┐
- │ security.py   client checks, tokens, rate limits, CSP  │
- │ routers/      API-01 to API-25 (/api/v1/...) and SSE   │
- │ services/     state changes, storage, history, SSE     │
- │ drivers/      per-appliance state (the simulator)      │
- │ db/           SQLAlchemy (SQLite, Oracle-compatible)   │
- │ clients/      weather (Open-Meteo)                     │
- └────────────────────────────────────────────────────────┘
-```
+
+| Part | Role |
+| --- | --- |
+| security.py | Checks where requests come from, device tokens, rate limits, CSP and Origin |
+| routers/ | API-01 to API-25 (/api/v1/...) and the SSE stream |
+| services/ | Changes state, saves it, keeps history and sends changes over SSE |
+| drivers/ | Calculates each appliance's state (the simulator) |
+| db/ | SQLAlchemy models and migrations. Types are Oracle-compatible |
+| clients/ | Weather from Open-Meteo |
 
 | Path | Contents |
 | --- | --- |
