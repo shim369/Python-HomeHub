@@ -2,6 +2,7 @@
 
 APIアクセスとアプリエラーを標準出力にJSON形式で出す。
 10.2 に従い、アクセスログにはパスとステータスだけを出し、状態やトークンは出さない。
+uvicorn が自分で出すアクセスログからも、URL の ? から後ろを消す(SSE の ?token= が入るため)。
 """
 
 import json
@@ -32,8 +33,22 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(data, ensure_ascii=False)
 
 
+class DropQueryFilter(logging.Filter):
+    """uvicorn のアクセスログのパスから、? から後ろを消す(SEC-02・10.2)。"""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """引数は (接続元, メソッド, パス, HTTP の版, ステータス)。パスだけを書き換える。"""
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            client, method, path, version, status = record.args
+            record.args = (client, method, str(path).split("?", 1)[0], version, status)
+        return True
+
+
 def setup_logging() -> None:
     """app のログを標準出力に JSON で出すようにする。2回呼んでも重複しない。"""
+    uvicorn_access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, DropQueryFilter) for f in uvicorn_access.filters):
+        uvicorn_access.addFilter(DropQueryFilter())
     root = logging.getLogger("app")
     if any(isinstance(h.formatter, JsonFormatter) for h in root.handlers):
         return

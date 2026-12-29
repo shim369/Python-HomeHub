@@ -1,5 +1,7 @@
 """土台(1.3 APP_MODE、5.3 エラー形式、静的配信、API-13)のテスト。"""
 
+import logging
+
 from fastapi.testclient import TestClient
 
 import app.main
@@ -159,3 +161,24 @@ def test_settings_is_demo():
     """APP_MODE が demo のときだけ is_demo が True になる。"""
     assert Settings(app_mode="demo").is_demo is True
     assert Settings(app_mode="local").is_demo is False
+
+
+def test_uvicorn_access_log_has_no_token(caplog):
+    """uvicorn のアクセスログに、SSE の ?token= を出さない(SEC-02・10.2)。"""
+    make_client()
+    logger = logging.getLogger("uvicorn.access")
+    logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.INFO, logger="uvicorn.access"):
+            logger.info(
+                '%s - "%s %s HTTP/%s" %d',
+                "127.0.0.1:50000",
+                "GET",
+                "/api/v1/events?token=SECRET",
+                "1.1",
+                200,
+            )
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert "SECRET" not in caplog.text
+    assert '"GET /api/v1/events HTTP/1.1" 200' in caplog.text
