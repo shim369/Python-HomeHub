@@ -182,3 +182,24 @@ def test_uvicorn_access_log_has_no_token(caplog):
         logger.removeHandler(caplog.handler)
     assert "SECRET" not in caplog.text
     assert '"GET /api/v1/events HTTP/1.1" 200' in caplog.text
+
+
+def test_unexpected_error_log_has_path_without_query(caplog):
+    """想定外のエラー(500)のログに、パスを出す。? から後ろは出さない(8.4・10.2)。"""
+    client = make_client()
+
+    @client.app.get("/api/v1/boom")
+    def boom():
+        raise RuntimeError("boom")
+
+    logger = logging.getLogger("app.error")
+    logger.addHandler(caplog.handler)
+    try:
+        res = client.get("/api/v1/boom?token=SECRET")
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert res.status_code == 500
+    record = next(r for r in caplog.records if r.name == "app.error")
+    assert (record.path, record.error_code) == ("/api/v1/boom", "INTERNAL_ERROR")
+    assert record.exc_info
+    assert "SECRET" not in caplog.text
