@@ -129,7 +129,10 @@ def register_error_handlers(app: FastAPI) -> None:
     async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
         """想定外の例外を 500 INTERNAL_ERROR にする。スタックトレースはログだけに出す。"""
         # 8.4: エラーは error.code とスタックトレースを標準出力へ。画面には返さない
-        logger.exception("unexpected error", extra={"error_code": "INTERNAL_ERROR"})
+        # アクセスログには出ないので、どの API で起きたかが分かるようにパスも出す
+        logger.exception(
+            "unexpected error", extra={"error_code": "INTERNAL_ERROR", "path": request.url.path}
+        )
         return JSONResponse(
             status_code=500, content=error_body("INTERNAL_ERROR", "internal server error")
         )
