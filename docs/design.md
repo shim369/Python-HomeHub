@@ -73,6 +73,7 @@ Nov 18, 2026 · @Shim
 | 1.23 | 2026-12-17 | スマホ画面のカードの並びと見た目を作り直した。部屋の見出しをなくして部屋名をカードに入れ、明るさ・設定温度・開き具合をカードで直接変えられるようにした。シーンを画面の下に固定し、ドアホンが鳴ったら一番上に来客の表示を出す(3.5)(Issue #62) |
 | 1.24 | 2026-12-18 | cloudモードの保存先を、Oracle Cloudの Autonomous AI Database(Always Free)にした。ウォレットで接続し、パスワードは接続先のURLと別の環境変数で渡す(2.2・6.5)。HomeHub専用のDBユーザーを使い、管理者(ADMIN)ではつながない(10.1 SEC-20)(Issue #63) |
 | 1.25 | 2026-12-18 | 4.6の「同じ列の要素がないときは左側の一番近い要素に移る」決まりを、4.6に直接書いた。参照先の4.3から、版1.16でこの決まりが消えていたため。動きは変えていない(Issue #48) |
+| 1.26 | 2026-12-30 | 実装と食い違っていた記述を、実装に合わせて直した。解除した端末のSSEを切るまでの時間(5.6)、トークンなしで呼べるAPIとAPI-25の返す値(5.2・5.4・SEC-01)、localモードでの端末の一覧・解除(5.3・5.4)、SEC-07の実装箇所、SEC-14のcloudモードの扱い、SC-09の使うAPI(5.1)、ディレクトリ構成(2.3)、10.1の表の崩れ。動きは変えていない(Issue #64) |
 
 ## 2. システム構成
 
@@ -103,7 +104,7 @@ TVとスマホは同じREST APIを使う別々の画面で、どちらかで操�
 Python-HomeHub/
 ├─ app/                  # Pythonサーバ
 │  ├─ main.py            # FastAPI起動、静的ファイル配信、APP_MODEの切替
-│  ├─ routers/           # API定義(rooms, devices, scenes, notifications, weather, settings, events, health, pairing, dev)
+│  ├─ routers/           # API定義(rooms, devices, scenes, notifications, weather, settings, events, health, pairing, auth, dev)
 │  ├─ schemas/           # Pydanticの入出力定義
 │  ├─ services/          # 家電の状態管理、シーン実行、通知、ペアリング、SSE、古いデータの削除・demoのリセット
 │  ├─ security.py        # LAN内だけ・トークン・回数制限・CSP・HSTS(10章)
@@ -134,7 +135,7 @@ Python-HomeHub/
 ├─ tests/                # pytest / Vitest(web/)/ Playwright(e2e/ 結合テスト、system/ システムテスト)
 ├─ docs/                 # 設計書、テーブル定義(db/)、テスト仕様書・報告・実機確認チェックリスト(test/)
 ├─ .github/ISSUE_TEMPLATE/
-├─ Dockerfile            # demoモードのコンテナ
+├─ Dockerfile            # demo・cloudモードのコンテナ
 ├─ docker-compose.yml    # demoモード + Oracle Free
 └─ render.yaml           # 公開先(Render)の設定
 ```
@@ -320,7 +321,7 @@ APIは `/api/v1` 配下のREST APIとし、リクエストとレスポンスは�
 
 | ID | メソッド | パス | 内容 | 主な利用画面 |
 | --- | --- | --- | --- | --- |
-| API-01 | GET | /api/v1/rooms | 部屋の一覧 | SC-01 |
+| API-01 | GET | /api/v1/rooms | 部屋の一覧 | SC-01、SC-09 |
 | API-02 | GET | /api/v1/devices?room\_id={id} | 家電の一覧と現在の状態(部屋で絞り込み可。存在しない部屋なら空の一覧) | SC-01、SC-09 |
 | API-03 | GET | /api/v1/devices/{device\_id} | 家電1台の詳細と状態 | SC-02 |
 | API-04 | PATCH | /api/v1/devices/{device\_id}/state | 家電の状態を変更(変える項目だけ送る) | SC-02、SC-09 |
@@ -398,7 +399,7 @@ data: {"id":"ac-living","state":{"power":true,"target_temp":25.5},"updated_at":"
 | API-22 | `{"device_code"}` | `{"status": "pending"・"approved"・"denied"・"expired"}`。approvedのときだけ、トークンをCookieで渡す(1回だけ) |
 | API-23 | `{"user_code"}` | `{"kind", "created_at"}`。ないか期限切れなら404 |
 | API-24 | `{"user_code", "approve", "name": 任意, "duration": "4h"・"24h"・"forever"}` | 204。ないか期限切れなら404 |
-| API-25 | — | `{"mode", "client": {"id", "name", "kind", "role", "expires_at"}}`。つないでいなければclientはnull |
+| API-25 | — | `{"mode", "client": {"id", "name", "kind", "role", "expires_at"}}`。clientが入るのはcloudモードで接続済みのときだけ。つないでいないとき、local・demoモードのときはnull |
 
 ### 5.3 エラー仕様
 
@@ -412,7 +413,7 @@ data: {"id":"ac-living","state":{"power":true,"target_temp":25.5},"updated_at":"
 | --- | --- | --- |
 | 400 | VALIDATION\_ERROR | 値が範囲外(例:設定温度が16〜30℃の外、開き具合が0〜100%の外)、その家電にない項目、変える項目が1つもない。メソッドが違うとき(HTTPは405)もこのcode |
 | 401 | UNAUTHORIZED | トークンがない、無効、解除済み(トークンが要る端末では、ほかのチェックより先に判定する) |
-| 403 | FORBIDDEN | PC以外(トークンを持つスマホ)からのPIN発行、LANの外からの接続、持ち主でない端末からの承認・一覧・解除、他サイトからの更新(cloud) |
+| 403 | FORBIDDEN | PC以外(トークンを持つスマホ)からのPIN発行、LANの外からの接続、持ち主でない端末からの承認・一覧・解除(cloud)、他サイトからの更新(cloud) |
 | 404 | NOT\_FOUND | 存在しない家電・シーン・通知・端末ID |
 | 409 | DEVICE\_BUSY | 家電が前の命令を処理中(例:カーテンが開閉中) |
 | 422 | PAIRING\_FAILED | PINが違う、期限切れ、失敗回数の上限に達した |
@@ -424,12 +425,14 @@ data: {"id":"ac-living","state":{"power":true,"target_temp":25.5},"updated_at":"
 
 ### 5.4 ペアリングと認証
 
-localモードでは、PC自身(localhost)以外からの更新系API(POST・PATCH・PUT・DELETE)にトークンを必須とする。参照系APIとSSEも、localhost以外からはトークンが必要。
+localモードでは、PC自身(localhost)以外からの更新系API(POST・PATCH・PUT・DELETE)にトークンを必須とする。参照系APIとSSEも、localhost以外からはトークンが必要。ただし、つなぐ前に呼ぶAPI-16とAPI-25はトークンなしで呼べる。
 
 1. TV画面(SC-05)で「スマホを接続」を選ぶと、API-15が6桁のPINを発行し、画面に大きく表示する(5分で期限切れ。残り時間も出す)。接続用のURLも文字で出す(QRコードは、作るためのライブラリを読み込まずに済むよう出さない)。表示中は接続中の端末の一覧を5秒ごとに取り直す
 2. スマホでURLを開き、SC-10でPINを入力すると、API-16がトークン(ランダム32バイト)を返す
 3. スマホはトークンをlocalStorageに保存し、以降のリクエストに `Authorization: Bearer <トークン>` を付ける。SSEはヘッダーを付けられないため、API-12だけはクエリの `token` で受け付ける
 4. サーバはトークンのSHA-256ハッシュだけを保存する(PAIRED\_CLIENTS)。SC-05の端末一覧から解除すると、そのスマホは次の操作で401になり、SC-10に戻る
+
+localモードには持ち主の区別がなく、端末の一覧(API-17)と解除(API-18)は、ペアリングしたスマホならどれからでも呼べる(ほかのスマホも解除できる)。スマホの画面にこの操作は出さない。
 
 demoモードではペアリングを省略し、誰でも操作できる(10.1のリセットとリクエスト数制限で守る)。スマホ画面はトークンがないとき、まずトークンなしでAPI-01を呼び、401でなければ(demoモード、またはPC自身のブラウザで開いたとき)SC-10を出さずにSC-09を開く。
 
@@ -460,7 +463,7 @@ localモードだけで登録し、demo・cloudモードでは登録しない(SE
 
 - 役割は2つ。持ち主(owner)はすべてでき、承認された端末(member)は家電・シーン・通知・表示設定だけを使える
 - トークンはHttpOnly・Secure・SameSite=StrictのCookieで渡す。SSEのURLには付けない
-- 解除か期限切れになった端末は、次の要求で401になる。開いているSSEは15秒以内に切る。画面はSC-11かSC-12に戻る
+- 解除か期限切れになった端末は、次の要求で401になる。開いているSSEは30秒以内に切る。画面はSC-11かSC-12に戻る
 - 承認を待っている端末は、サーバのメモリだけで持つ(1,000台まで。超えたら古いものから捨てる)。サーバが再起動したら、端末が新しいコードを取り直す
 - 合言葉はハッシュ(scrypt)だけを環境変数 `OWNER_PASSPHRASE_HASH` で渡す。なければcloudモードでは起動しない。ハッシュは `uv run python -m app.passphrase` で作る
 
@@ -720,24 +723,23 @@ ROOMS・SCENES・SETTINGSの列定義は `docs/db/tables.md` に同じ形式で�
 
 | No | 脅威 | 対策 | 実装箇所 |
 | --- | --- | --- | --- |
-| SEC-01 | 同じWi-Fiにいる他人が家電を操作する | localモードでは、localhost以外からの全APIにペアリングで得たトークンを必須とする(5.4)。PINは6桁・5分で期限切れ・5回間違えたら無効。PINの発行はPC自身からだけ受け付ける | app/services/pairing.py |
+| SEC-01 | 同じWi-Fiにいる他人が家電を操作する | localモードでは、localhost以外からのAPIにペアリングで得たトークンを必須とする(API-16・25を除く。5.4)。PINは6桁・5分で期限切れ・5回間違えたら無効。PINの発行はPC自身からだけ受け付ける | app/services/pairing.py |
 | SEC-02 | トークンの漏えい | トークンは32バイトの乱数(secrets)で作り、DBにはSHA-256のハッシュだけを保存する。端末ごとに解除できる。ログにトークンを出さない | app/services/pairing.py |
 | SEC-03 | LANの外からの操作 | localモードでは、接続元IPがプライベートアドレス(10/8、172.16/12、192.168/16)とlocalhost以外なら403。ルーターのポート開放はしないようREADMEに書く | app/security.py(ミドルウェア) |
 | SEC-04 | — | (欠番。版1.13でPC操作と一緒に削除) | — |
 | SEC-05 | — | (欠番。版1.13でPC操作と一緒に削除) | — |
 | SEC-06 | — | (欠番。版1.13でPC操作と一緒に削除) | — |
-| SEC-07 | XSS(家電名・端末名・通知文にスクリプトを埋め込まれる) | 外部由来の文字は `textContent` で入れ、`innerHTML` は固定のHTMLにだけ使う。Content-Security-Policyでインラインスクリプトを禁止する(`default-src 'self'`) | web/、app/main.py |
+| SEC-07 | XSS(家電名・端末名・通知文にスクリプトを埋め込まれる) | 外部由来の文字は `textContent` で入れ、`innerHTML` は固定のHTMLにだけ使う。Content-Security-Policyでインラインスクリプトを禁止する(`default-src 'self'`) | web/、app/security.py |
 | SEC-08 | 不正な値での操作 | Pydanticで型・範囲・家電の種類ごとの項目を検査し、未定義の項目は400で拒否する | app/schemas |
 | SEC-09 | SQLインジェクション | SQLAlchemyのORMかバインド変数だけを使い、SQLを文字列連結で作らない | app/db |
 | SEC-10 | 公開環境での開発用機能の悪用 | demo・cloudモードでは開発用API(`/api/v1/dev/*`)と `/docs` を登録しない | app/main.py |
 | SEC-11 | 公開デモの荒らし | demoモードでは家電・シーン・通知を1時間ごとに初期状態に戻す(家電は初期状態とオンラインに、シーンは初期データで作り直し、通知は全部消す)。表示設定・接続中の端末・状態の履歴は戻さない | app/services/maintenance.py |
 | SEC-12 | 大量リクエスト | IPアドレスごとに更新系APIを1分で120回まで(明るさスライダーなどの続けた操作を考慮。開発用APIは数えない)。PIN入力は1分に5回まで。コードの発行は1分に20回、承認の確認は1分に120回まで(別に数える)。超えたら429。上限ごとに別の値を持つため、ライブラリ(slowapi)を使わず同じ動きを自分で書く | app/security.py |
 | SEC-13 | SSE接続の大量確保 | SSEの同時接続を全体で100、IPごとに10までにする(同じ回線の画面は、公開先から見ると同じIPになるため、家の中の台数を見込む)。無通信が続く接続は30分で切る | app/routers/events.py |
-| SEC-14 | 他サイトからのAPI呼び出し | 画面とAPIを同じオリジンから配信し、CORSは許可しない。トークンはヘッダーで送るためCSRFの対象外 | app/main.py |
+| SEC-14 | 他サイトからのAPI呼び出し | 画面とAPIを同じオリジンから配信し、CORSは許可しない。localモードのトークンはヘッダーで送るためCSRFの対象外。cloudモードはCookieを使うため、SEC-19で防ぐ | app/main.py |
 | SEC-15 | 通信の盗聴 | demo・cloudはHTTPSのみでHSTSを返す(HTTPSにするのは公開先)。localはLAN内HTTPを既定とし、トークンが平文で流れることをREADMEに明記する。ngrokなどでlocalのサーバをインターネットに公開することはしない | app/security.py、render.yaml、README |
 | SEC-16 | 秘密情報の漏えい | DB接続情報などは環境変数で渡し、`.env` はリポジトリに含めない。エラー時にスタックトレースを画面に返さない | 全体 |
 | SEC-17 | 依存ライブラリの脆弱性 | Dependabotと `pip-audit` を有効にし、検出は `type:bug` `severity:*` のIssueとして管理する | .github |
-
 | SEC-18 | 合言葉の総当たり・漏えい(cloud) | 合言葉は16文字以上。入力はIPごとに1分5回、全体で1時間30回まで(接続元のIPは偽れるため、全体でも数える)。上限に達しても、つないだ端末はそのまま使える。ハッシュ(scrypt)だけを環境変数で渡す | app/passphrase.py、app/routers/auth.py |
 | SEC-19 | 承認していない端末の操作、認証情報の盗み出し(cloud) | 承認した端末のトークンを必須にする。トークンは画面のJavaScriptから読めないCookieに入れ、DBにはハッシュだけを保存する。画面に出るコードだけでは接続できない。更新系APIではOriginが同じホストか確かめる。承認の前に「目の前の画面と同じコードのときだけ」と注意を出す | app/security.py、app/services/device\_auth.py |
 | SEC-20 | DBの認証情報の漏えい(cloud) | DBには HomeHub 専用のユーザーでつなぎ、管理者ではつながない(6.5)。DBのパスワードとウォレットは公開先の秘密の設定に置き、リポジトリに入れない。通信はウォレットによる相互TLS(mTLS)で暗号化する | app/db/session.py、README |
