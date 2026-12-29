@@ -15,7 +15,7 @@ import { createSender, SEND_DELAY_MS } from "../../shared/js/sender.js";
 import { createSheet, hasSheet } from "./sheet.js";
 import { append, button, clear, el, feedback, MESSAGE_MS, slider } from "./ui.js";
 
-/** ドアホンが鳴ってから、来客の表示を一番上に出しておく時間(仮。docs/questions.md Q-PHN-03) */
+/** ドアホンが鳴ってから、来客の表示を一番上に出しておく時間(3.5) */
 export var RING_MS = 60 * 1000;
 
 /**

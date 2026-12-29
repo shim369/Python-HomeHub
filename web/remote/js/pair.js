@@ -56,7 +56,7 @@ export function pairErrorMessage(err) {
 			return "PINが違います";
 		}
 		if (reason === "too_many_failures") {
-			// 8.1 に文言がないため仮(docs/questions.md Q-UI-10)
+			// 5回間違えたとき(8.1)
 			return "PINを続けて間違えたため、このPINは使えなくなりました。TVで新しいPINを表示してください";
 		}
 		return "PINの期限が切れました。TVで新しいPINを表示してください"; // expired・no_pin
