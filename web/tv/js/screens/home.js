@@ -1,10 +1,10 @@
 /**
- * ホーム画面 SC-01(設計書 3.3・4.3 版1.9・7.3)。
+ * ホーム画面 SC-01(設計書 3.3・4.3・7.3)。
  *
  * - createHomeScreen:フォーカス(4.3 の移動表を写した focusMap)、決定キー、操作ガイド
  * - startHomeData:API から読み込んで描き、SSE で状態を更新し、時計と天気を定期的に更新する
  *
- * 描画そのものは home-render.js。家電カード・シーン・通知・設定の決定で開く画面(SC-02〜06)は、まだない。
+ * 描画そのものは home-render.js。決定で開く画面(SC-02〜06)は、main.js が onCard などに渡した関数で開く。
  */
 
 import { createFocusManager } from "../focus.js";
@@ -71,7 +71,7 @@ export function createHomeScreen(doc, options) {
 	}
 
 	var focusMap = {
-		initial: "cards", // 初期フォーカス:家電カードの左上
+		initial: "cards", // 初期フォーカス:家電カードの左端
 		groups: {
 			tabs: {
 				items: tabs,
