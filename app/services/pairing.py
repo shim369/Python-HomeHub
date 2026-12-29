@@ -17,7 +17,7 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.clock import now_jst
@@ -147,14 +147,20 @@ class PairingService:
             return client
 
     def list_clients(self) -> list[PairedClient]:
-        """接続中(解除も期限切れもしていない)の端末を、登録の新しい順に返す。"""
+        """接続中(解除も期限切れもしていない)の端末を、登録の新しい順に返す。
+
+        使わないまま idle_limit を過ぎた端末は、verify と同じく解除とみなして出さない(5.6)。
+        """
         now = self._clock()
-        active = or_(PairedClient.expires_at.is_(None), PairedClient.expires_at > now)
+        active = [or_(PairedClient.expires_at.is_(None), PairedClient.expires_at > now)]
+        if self._idle_limit:
+            last_used = func.coalesce(PairedClient.last_used_at, PairedClient.created_at)
+            active.append(last_used > now - self._idle_limit)
         with self._session_factory() as session:
             return list(
                 session.scalars(
                     select(PairedClient)
-                    .where(PairedClient.revoked == False, active)  # noqa: E712 Oracle は IS で比べられない
+                    .where(PairedClient.revoked == False, *active)  # noqa: E712 Oracle は IS で比べられない
                     .order_by(PairedClient.created_at.desc())
                 ).all()
             )

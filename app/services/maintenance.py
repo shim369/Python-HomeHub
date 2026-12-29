@@ -2,6 +2,7 @@
 
 - DEVICE_STATE_LOGS は 30 日を過ぎたものを削除する
 - 解除した端末と期限の切れた端末(PAIRED_CLIENTS)は、それから 30 日後に削除する
+  (cloud モードで 90 日使わず解除になった端末も同じ。5.6)
 
 サーバの起動中、1 日に 1 回動かす(起動直後にも 1 回)。
 
@@ -14,7 +15,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, delete, or_
+from sqlalchemy import and_, delete, func, or_
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.clock import now_jst
@@ -28,22 +29,27 @@ CLEANUP_INTERVAL_SEC = 24 * 60 * 60
 DEMO_RESET_INTERVAL_SEC = 60 * 60  # SEC-11 1時間ごと
 
 
-def cleanup(session_factory: sessionmaker[Session], now: datetime) -> tuple[int, int]:
-    """古い履歴と解除済みの端末を消し、(消した履歴の数, 消した端末の数) を返す。"""
+def cleanup(
+    session_factory: sessionmaker[Session], now: datetime, idle_limit: timedelta | None = None
+) -> tuple[int, int]:
+    """古い履歴と使えなくなった端末を消し、(消した履歴の数, 消した端末の数) を返す。
+
+    idle_limit: これより長く使っていない端末は解除とみなす(cloud モード。PairingService と同じ値)
+    """
     border = now - RETENTION
+    ended = [
+        and_(
+            PairedClient.revoked == True,  # noqa: E712 Oracle は IS で比べられない
+            PairedClient.revoked_at < border,
+        ),
+        PairedClient.expires_at < border,
+    ]
+    if idle_limit:
+        last_used = func.coalesce(PairedClient.last_used_at, PairedClient.created_at)
+        ended.append(last_used < border - idle_limit)
     with session_factory() as session:
         logs = session.execute(delete(DeviceStateLog).where(DeviceStateLog.created_at < border))
-        clients = session.execute(
-            delete(PairedClient).where(
-                or_(
-                    and_(
-                        PairedClient.revoked == True,  # noqa: E712 Oracle は IS で比べられない
-                        PairedClient.revoked_at < border,
-                    ),
-                    PairedClient.expires_at < border,
-                )
-            )
-        )
+        clients = session.execute(delete(PairedClient).where(or_(*ended)))
         session.commit()
         return logs.rowcount or 0, clients.rowcount or 0
 
@@ -52,11 +58,12 @@ async def run_cleanup_forever(
     session_factory: sessionmaker[Session],
     interval: float = CLEANUP_INTERVAL_SEC,
     clock: Callable[[], datetime] = now_jst,
+    idle_limit: timedelta | None = None,
 ) -> None:
     """起動直後と、その後 interval 秒ごとに cleanup する。失敗しても止めない。"""
     while True:
         try:
-            logs, clients = await asyncio.to_thread(cleanup, session_factory, clock())
+            logs, clients = await asyncio.to_thread(cleanup, session_factory, clock(), idle_limit)
             if logs or clients:
                 logger.info("cleanup: %d logs, %d clients", logs, clients)
         except Exception:
@@ -65,9 +72,17 @@ async def run_cleanup_forever(
 
 
 @contextlib.asynccontextmanager
-async def running_cleanup(session_factory: sessionmaker[Session], enabled: bool = True):
+async def running_cleanup(
+    session_factory: sessionmaker[Session],
+    enabled: bool = True,
+    idle_limit: timedelta | None = None,
+):
     """削除の定期実行をバックグラウンドで動かし、終了時に止める。"""
-    task = asyncio.create_task(run_cleanup_forever(session_factory)) if enabled else None
+    task = (
+        asyncio.create_task(run_cleanup_forever(session_factory, idle_limit=idle_limit))
+        if enabled
+        else None
+    )
     try:
         yield
     finally:
@@ -88,7 +103,7 @@ def reset_demo(session_factory: sessionmaker[Session], device_service) -> None:
     - 家電:状態を初期データに戻し、オンラインにする(DeviceService.reset_states)
     - シーン:初期データで作り直す(API では変えられないが、設計書どおり戻す)
     - 通知:すべて消す
-    表示設定(SETTINGS)は SEC-11 の対象に書かれていないので戻さない(docs/questions.md Q-DEMO-01)。
+    表示設定・接続中の端末・状態の履歴は戻さない(SEC-11)。
     """
     device_service.reset_states(initial_device_states())
     with session_factory() as session:
