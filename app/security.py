@@ -9,7 +9,7 @@
 | SEC-12 | IP ごとに、更新系 API(POST・PATCH・PUT・DELETE)を 1 分で 120 回まで |
 
 PIN の入力(1 分に 5 回)の制限は、その API で行う。
-設計書は slowapi を挙げているが、依存を増やさないよう同じ動きを RateLimiter で書いた(Q-UI-06)。
+上限ごとに別の値を持つため、ライブラリ(slowapi)は使わず RateLimiter で書いた(SEC-12)。
 """
 
 import ipaddress
@@ -164,7 +164,7 @@ def register_security(app: FastAPI, settings: Settings) -> None:
             # SEC-03:LAN の外からは 403
             if not is_lan(host):
                 return reject(forbidden("access from outside the LAN is not allowed"))
-            # 5.4・SEC-01:localhost 以外からの API はトークンが必要(PIN を入れる API-16 は除く)
+            # 5.4・SEC-01:localhost 以外からの API はトークンが必要(API-16 と API-25 は除く)
             is_pairing = path == PAIRING_PATH and request.method == "POST"
             is_pairing = is_pairing or path == SESSION_PATH
             if path.startswith(API_PREFIX + "/") and not is_localhost(host) and not is_pairing:

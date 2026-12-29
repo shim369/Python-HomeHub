@@ -1,4 +1,4 @@
-# demo モード(公開デモ)のコンテナ(設計書 1.3・2.2)。
+# demo・cloud モードのコンテナ(設計書 1.3・2.2)。APP_MODE の既定は demo。
 # local モードは、PIN の発行を PC 自身からだけ受け付けるため、コンテナではなく直接動かす(README)。
 FROM python:3.12-slim
 

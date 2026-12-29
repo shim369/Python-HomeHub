@@ -101,7 +101,7 @@ export function createSettingsScreen(doc, deps) {
 			},
 			function (err) {
 				if (err && err.code === "FORBIDDEN") {
-					// API-15 は PC 自身からだけ(SEC-01)。8.1 に文言がないため仮(docs/questions.md Q-DEMO-03)
+					// API-15 は PC 自身からだけ(SEC-01)。文言は 8.1
 					showToast(doc, "スマホの接続は、サーバを動かしているPCの画面からだけ行えます");
 					return;
 				}
