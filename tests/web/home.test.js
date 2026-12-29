@@ -87,7 +87,7 @@ describe("4.3 部屋タブ", () => {
 		expect(focusedName(home)).toBe("通知");
 	});
 
-	it("↓は、最後に選んでいた家電カード(まだなければ左上)", () => {
+	it("↓は、最後に選んでいた家電カード(まだなければ左端)", () => {
 		press(home, "down");
 		expect(focusedName(home)).toBe(LIGHT);
 		goToCard(CURTAIN);

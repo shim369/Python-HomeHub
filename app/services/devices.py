@@ -112,7 +112,7 @@ class DeviceService:
             return device
 
     def ring_doorbell(self, device_id: str) -> Device:
-        """ドアホンを鳴らす(7.2 の開発用API から使う予定)。"""
+        """ドアホンを鳴らす(7.2。開発用API から使う)。"""
         with self._lock, self._session_factory() as session:
             device = session.get(Device, device_id)
             driver = self._drivers.get(device_id)
