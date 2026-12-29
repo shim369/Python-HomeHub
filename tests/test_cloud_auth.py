@@ -241,6 +241,15 @@ class TestDeviceAuth:
         app.state.clock.advance(90 * day)
         assert owner.get(f"{API}/rooms").status_code == 401
 
+    def test_unused_client_leaves_the_list(self, new_client, owner, app):
+        """90日使っていない端末は、一覧にも出さない(API-17)。"""
+        day = 24 * 3600
+        connect(new_client, owner, duration="forever")
+        app.state.clock.advance(89 * day)
+        assert len(owner.get(f"{API}/pairing/clients").json()) == 2
+        app.state.clock.advance(1 * day)
+        assert [c["role"] for c in owner.get(f"{API}/pairing/clients").json()] == ["owner"]
+
     def test_code_expires(self, new_client, owner, app):
         """コードは10分で切れる。"""
         tv = new_client()
@@ -303,6 +312,15 @@ def test_expired_clients_are_deleted_after_30_days(app, clock):
     assert cleanup(app.state.session_factory, clock() + timedelta(days=31))[1] == 1
     with app.state.session_factory() as session:
         assert session.scalars(select(PairedClient.name)).all() == ["自分"]
+
+
+def test_unused_clients_are_deleted_30_days_after_the_limit(app, clock):
+    """90日使わず解除になった端末は、その30日後に消す(5.6・10.2)。local では消さない。"""
+    factory = app.state.session_factory
+    PairingService(factory, clock).register("使わない端末")
+    assert cleanup(factory, clock() + timedelta(days=121))[1] == 0
+    assert cleanup(factory, clock() + timedelta(days=120), IDLE_LIMIT)[1] == 0
+    assert cleanup(factory, clock() + timedelta(days=121), IDLE_LIMIT)[1] == 1
 
 
 def test_session_in_other_modes(db_url):

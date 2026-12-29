@@ -70,6 +70,7 @@ def create_app(
 
     session_factory = make_session_factory(engine_from_settings(settings))
     broker = EventBroker()
+    idle_limit = IDLE_LIMIT if settings.is_cloud else None  # 5.6 使わない端末の解除
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -81,7 +82,8 @@ def create_app(
         app.state.device_service = DeviceService.load(session_factory, broker)
         async with (
             running_simulator(app.state.device_service, enabled=run_simulator),
-            running_cleanup(session_factory, enabled=run_simulator),  # 10.2 古いデータの削除
+            # 10.2 古いデータの削除
+            running_cleanup(session_factory, enabled=run_simulator, idle_limit=idle_limit),
             # SEC-11:demo モードでは 1 時間ごとに家電・シーン・通知を初期状態に戻す
             running_demo_reset(
                 session_factory,
@@ -102,9 +104,7 @@ def create_app(
     app.state.weather_client = weather_client or WeatherClient(
         settings.weather_latitude, settings.weather_longitude
     )
-    app.state.pairing = PairingService(  # 5.4 ペアリング・5.6 承認した端末
-        session_factory, idle_limit=IDLE_LIMIT if settings.is_cloud else None
-    )
+    app.state.pairing = PairingService(session_factory, idle_limit=idle_limit)  # 5.4・5.6
     app.state.device_auth = DeviceAuthService(app.state.pairing)  # 5.6
     app.state.login_limiter = RateLimiter(auth.LOGIN_LIMIT_PER_MINUTE)  # SEC-18
     app.state.login_total_limiter = RateLimiter(auth.LOGIN_LIMIT_PER_HOUR, window_sec=3600)
